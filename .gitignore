@@ -1,0 +1,27 @@
+# --- Obsidian ---
+# UI/workspace state churns on every click; not useful to anyone else.
+.obsidian/
+
+# Private scratch notes — anything in here stays off GitHub.
+TVC_Rocket_Notes/private/
+
+# Obsidian trash
+.trash/
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.ipynb_checkpoints/
+
+# --- Generated output ---
+out/
+*.log
+
+# --- OS / editor ---
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
