@@ -179,4 +179,4 @@ every line of the control path in this repo is documented rather than pasted.
 
 ## License
 
-MIT. Use it, fork it, fly it — safely.
+Apache 2.0. Use it, fork it, fly it — safely.
