@@ -50,6 +50,6 @@ so it's coded and ready, just not the default.
 - theta0=60 (saturated far longer): overshoot **+18.9 deg -> +2.1 deg**,
   settling 3.0 s -> 1.4 s. This is where anti-windup stops being cosmetic.
 
-See [[phase-0-sim]]. Related: [[control-theory]] (write up saturation/windup
+See [[phase-0-sim]]. Related: [[Learning Log]] (write up saturation/windup
 in my own words). Next: this interacts with servo lag (Phase 0.3) — a slow servo
 is another way the *delivered* gimbal lags the *commanded* one.
