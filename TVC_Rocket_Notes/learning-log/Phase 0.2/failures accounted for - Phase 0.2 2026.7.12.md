@@ -2,7 +2,7 @@
 
 
 Failure 1 (saturation)
-- saturation is when the gimbal reaches its limit when the math demands for more. For example, the PID controller wants the gimbal to go to 12 degrees for an adjustment, but realisitically the gimbal can only go to 5 degrees. The gimbal stays at 5 degrees while the math wants 12 degrees.
+- saturation is when the gimbal reaches its limit when the math demands for more. For example, the PID controller wants the gimbal to go to 12 degrees for an adjustment, but realisitically the gimbal can only go to 5 degrees. The gimbal stays at 5 degrees while the math wants 12 degrees. When the gimbal is at its maximum, it is saturated
 - Controller computes δ_cmd, hardware delivers δ_act, when they are not the same = clip
 - during a clip, every promise from the spliced equation (tempo, character, settling, stability proof) is void; unpredicted, not unpredictable
 - δ = Kp·e + Kd·ė -> nozzle angle equation

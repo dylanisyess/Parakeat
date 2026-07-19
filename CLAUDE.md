@@ -7,7 +7,7 @@ contribution, not the rocket** — the rocket is just the demonstrator. I'm taki
 BPS.space keeps theirs closed, so a clean, well-documented open version fills a real gap.
 
 - Full build plan: @tvc-rocket-plan.md
-- My Obsidian vault (design notes, decisions, overview) lives in `./vault/`.
+- My Obsidian vault (Figures, design notes, decisions, overview) lives in `./vault/`.
   Read relevant notes there for context, and when we make a real decision,
   add or update a note in the vault so the reasoning is captured.
 
@@ -27,6 +27,10 @@ So:
 - Prefer teaching a concept with a small runnable example over a wall of theory.
 - If I seem to be accepting control/estimation code without understanding it,
   slow down and walk me through it — that's the whole point of this project.
+- Curated figures (anything referenced by README, PRs, or notes) are saved to
+  TVC_Rocket_Notes/figures/, named <phase>-<what>.png (e.g. 0.2-envelope.png).
+  Throwaway diagnostic plots go to out/ (gitignored). The old repo-root
+  figures/ folder is retired.
 
 ## Current status
 **Phase 0 — simulation & control design.**
