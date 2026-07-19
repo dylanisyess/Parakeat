@@ -152,10 +152,12 @@ reusable, throttleable hardware first.
 ## Repository layout
 
 ```
-sim/                  Simulation and control code
-figures/              Plots referenced by this README
-TVC_Rocket_Notes/     Obsidian vault — design decisions, control-theory log, build log
-CLAUDE.md             Project context and working conventions
+sim/                      Simulation and control code
+TVC_Rocket_Notes/         Obsidian vault — design decisions, control-theory log, build log, figures
+TVC_Rocket_Notes/figures/ Plots referenced by this README
+CLAUDE.md                 Project context and working 
+
+conventions
 ```
 
 The notes folder is not an afterthought. The derivations, the decisions, and the record of
