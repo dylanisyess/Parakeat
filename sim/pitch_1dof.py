@@ -12,22 +12,38 @@ Input:   delta (gimbal angle, rad) -- positive delta DEFINED as producing
 
 Still idealized: no sensor noise, no thrust curve.
 
-Signal chain (Phase 0.3):
-  delta_cmd   -- what the controller ASKED for this tick
-  delta_servo -- where the servo has actually GOTTEN to (first-order lag,
-                 d(delta_servo)/dt = (delta_cmd - delta_servo)/tau)
-  delta_act   -- what the airframe FEELS: delta_servo clamped to +/-limit
+Signal chain (Phase 0.3), default order = clamp_then_lag (firmware limit):
+  delta_cmd (=delta_raw) -- raw controller output this tick
+  delta_clamped          -- firmware output limit applied (+/-limit)
+  delta_servo            -- servo position, first-order lag toward delta_clamped:
+                            d(delta_servo)/dt = (delta_clamped - delta_servo)/tau
+  delta_act              -- delivered to airframe (= delta_servo; a mechanical
+                            stop clip that is a no-op in this ordering)
 
-Why a first-order lag erodes damping (the load-bearing idea of Phase 0.3):
-for slowly varying commands, delta_servo ~ delta_cmd - tau * d(delta_cmd)/dt.
-With delta_cmd = Kp*e - Kd*omega and constant theta_cmd,
-d(delta_cmd)/dt = -Kp*omega - Kd*alpha, so the DELIVERED gimbal is
-    delta ~ Kp*e - (Kd - tau*Kp)*omega + tau*Kd*alpha
-The lag converts part of the P gain into ANTI-damping: effective damping gain
-is Kd_eff = Kd - tau*Kp. With pole-placement gains (Kp ~ wn^2, Kd ~ wn) the
-poison term tau*Kp grows QUADRATICALLY with loop speed while the medicine Kd
-grows only linearly -- Kd_eff hits zero at wn = 2*zeta/tau, and the loop goes
-unstable. That is why a slow loop barely notices the servo and a fast one dies.
+What a first-order lag does to damping (Phase 0.3 -- corrected, and NOT the
+one-line "delay erodes damping" story a first pass suggests):
+for commands slow vs tau, delta_servo ~ delta_cmd - tau*d(delta_cmd)/dt, i.e.
+the delivered gimbal is the command shifted BACK in time by ~tau. With
+delta_cmd = -Kp*theta - Kd*omega (theta_cmd=0) that shift produces THREE terms:
+    delta ~ -Kp*theta - (Kd - tau*Kp)*omega + tau*Kd*alpha
+  1) -Kp*theta                : the spring, unchanged.
+  2) -(Kd - tau*Kp)*omega      : delayed P acts as NEGATIVE damping -> erosion.
+  3) +tau*Kd*alpha (alpha=thddot): proportional to angular ACCEL, so it moves to
+     the LHS as a REDUCED EFFECTIVE INERTIA. Lower inertia with the same gains
+     RAISES both wn and zeta, partly cancelling (2).
+Net, to first order in wn*tau, the two effects combine to
+    zeta_eff ~ zeta + wn*tau*(zeta^2 - 1/2).
+The sign flips at zeta = 1/sqrt(2) ~ 0.707: BELOW it lag erodes damping, ABOVE
+it lag IMPROVES damping. Our design zeta = 0.7 sits essentially on that null --
+which is the real reason the baseline barely moved (NOT "the erosion happened to
+be small"). This first-order formula is good only for wn*tau << 1 (wn <~ 15 at
+tau=10.6 ms); past that use exact cubic roots (see sim/servo_analysis.py).
+
+The hard stability edge is exact, though: the plant+servo loop is 3rd order,
+tau*s^3 + s^2 + 2*zeta*wn*s + wn^2 = 0, and Routh-Hurwitz gives 2*zeta*wn >
+tau*wn^2, i.e. instability at wn_crit = 2*zeta/tau (~132 rad/s here). The naive
+"Kd_eff = Kd - tau*Kp hits zero" argument lands on the same wn_crit by luck --
+its endpoint is right but its degradation curve on the way there is wrong.
 """
 
 from dataclasses import dataclass, field
@@ -91,10 +107,24 @@ class Scenario:
     # signal bandwidth. tau_servo=0 bypasses the lag entirely and reproduces the
     # Phase 0.2 behavior bit-for-bit (the 0.2 scenario library pins it to 0).
     tau_servo: float = 0.0106
+    # Where the +/-5 deg limit sits relative to the servo lag:
+    #   "clamp_then_lag" (DEFAULT) -- firmware clamps the command, then the servo
+    #       lags toward the already-clamped target. The servo state can never
+    #       exceed the rail, so there is NO windup hiding in the servo. This is
+    #       the faithful model of a software output limit and what we fly.
+    #   "lag_then_clamp" -- servo lags the raw command and a MECHANICAL stop
+    #       clips the servo output. The servo state itself winds up past the rail
+    #       and must unwind before the gimbal leaves the stop: a second, hidden
+    #       integrator. Provided for comparison only.
+    servo_order: str = "clamp_then_lag"
     antiwindup: str = "none"        # "none" | "conditional" | "back_calc"
     Tt: float = 0.1                 # back-calc tracking time constant, s
     t_end: float = 3.0
-    dt: float = 0.001
+    dt: float = 0.001               # PLANT integration step, s (dt_plant)
+    # Controller period, s (ZOH). 0.0 => run the controller every plant step
+    # (dt_ctrl = dt_plant), which is the Phase 0.2 behavior. Set > dt to model a
+    # finite control rate; the extra delay is ~dt_ctrl/2 (see Phase 0.3 notes).
+    dt_ctrl: float = 0.0
 
 
 def simulate(scn: Scenario):
@@ -111,91 +141,104 @@ def simulate(scn: Scenario):
     """
     Kp, Kd = gains_from_pole_placement(scn.wn, scn.zeta)
     lim = np.deg2rad(scn.gimbal_limit_deg)
+    dt = scn.dt                          # plant step
 
-    n = int(scn.t_end / scn.dt)
+    # Control-rate decimation: run the controller once every `decim` plant steps
+    # and hold its output (zero-order hold) in between. decim=1 (dt_ctrl<=dt) is
+    # the Phase 0.2 behavior: controller every plant step.
+    dt_ctrl = scn.dt_ctrl if scn.dt_ctrl > 0.0 else dt
+    decim = max(1, int(round(dt_ctrl / dt)))
+    dt_ctrl = decim * dt                 # snap to an integer multiple of dt
+
+    # Accuracy guard (Phase 0.3): the plant integrator and loop phase need the
+    # step small vs the servo pole. Enforce dt_plant <= tau/10 and expose margin.
+    if scn.tau_servo > 0.0 and dt > scn.tau_servo / 10.0 + 1e-15:
+        raise ValueError(
+            f"dt_plant={dt*1e3:.3f} ms violates dt<=tau/10={scn.tau_servo*1e2:.3f} ms "
+            f"(tau={scn.tau_servo*1e3:.3f} ms). Reduce dt.")
+
+    n = int(scn.t_end / dt)
     hist = {key: np.zeros(n) for key in
-            ("t", "theta", "omega", "delta_cmd", "delta_servo",
-             "delta_act", "i_term")}
+            ("t", "theta", "omega", "delta_cmd", "delta_clamped",
+             "delta_servo", "delta_act", "i_term")}
 
     theta = np.deg2rad(scn.theta0_deg)
     omega = np.deg2rad(scn.omega0_deg)
     theta_cmd = np.deg2rad(scn.theta_cmd_deg)
     i_term = 0.0        # integral contribution to gimbal, rad (Ki folded in)
-    delta_servo = 0.0   # servo position, rad -- starts centered
+    delta_servo = 0.0   # servo POSITION, rad -- starts centered
+    delta_raw = 0.0     # last controller output (held between control ticks)
+    delta_clamped = 0.0 # firmware-clamped command (held between control ticks)
+    saturated = False
 
-    # Discrete first-order lag. Over one tick with the command held constant,
-    # d(ds)/dt = (cmd - ds)/tau solves EXACTLY to
-    #     ds[k+1] = ds[k] + (1 - exp(-dt/tau)) * (cmd - ds[k])
-    # For dt << tau this is ~ Euler (dt/tau ~ 0.094 here), but the exact form
-    # can never overshoot or go unstable no matter how small tau gets.
+    # Exact zero-order-hold discretization of d(ds)/dt = (target - ds)/tau over
+    # one PLANT step: ds += (1 - exp(-dt/tau)) * (target - ds). Exact for any dt
+    # (never overshoots), so the dt<=tau/10 guard above is about the plant/loop,
+    # not the servo.
     if scn.tau_servo > 0.0:
-        servo_alpha = 1.0 - np.exp(-scn.dt / scn.tau_servo)
+        servo_alpha = 1.0 - np.exp(-dt / scn.tau_servo)
 
     for i in range(n):
-        # ----- Controller (PID) -----
-        e = theta_cmd - theta
-        # Derivative feedback from MEASURED rate omega, never d/dt of theta.
-        # d(e)/dt = -omega because theta_cmd is constant here.
-        delta_cmd = Kp * e + i_term + Kd * (-omega)
+        # ===== Controller (PID), at the control rate; held (ZOH) otherwise =====
+        if i % decim == 0:
+            e = theta_cmd - theta
+            # Derivative feedback from MEASURED rate omega, never d/dt of theta.
+            # d(e)/dt = -omega because theta_cmd is constant here.
+            delta_raw = Kp * e + i_term + Kd * (-omega)
 
-        # ----- Servo lag: the gimbal can't move instantly -----
-        # tau_servo=0 is an exact passthrough => Phase 0.2 behavior unchanged.
+            # Firmware output limit: this is the ONE saturation the anti-windup
+            # keys off. It is a property of the COMMAND vs the limit, independent
+            # of the servo -- so with lag it does not false-trigger on the servo
+            # merely travelling (delta_act != delta_raw on every ordinary tick).
+            delta_clamped = np.clip(delta_raw, -lim, lim)
+            saturated = delta_raw != delta_clamped
+
+            # ----- Integrator update (anti-windup lives here) -----
+            if scn.antiwindup == "none":
+                i_term += scn.Ki * e * dt_ctrl
+
+            elif scn.antiwindup == "conditional":
+                # Freeze the integrator only when saturated AND integrating would
+                # push the COMMAND deeper into the same rail (sign(e)==sign(raw)).
+                pushing_deeper = saturated and (np.sign(e) == np.sign(delta_raw))
+                if not pushing_deeper:
+                    i_term += scn.Ki * e * dt_ctrl
+
+            elif scn.antiwindup == "back_calc":
+                # Bleed toward the value that keeps the command at the limit, at
+                # rate (delta_clamped - delta_raw)/Tt. Keyed on the FIRMWARE CLAMP
+                # (clamped - raw), NOT on delta_act: with lag, delta_act != raw on
+                # every ordinary transient, so bleeding on delta_act would drain
+                # the integrator continuously with nothing actually saturated.
+                i_term += (scn.Ki * e + (delta_clamped - delta_raw) / scn.Tt) * dt_ctrl
+
+            else:
+                raise ValueError(f"unknown antiwindup mode: {scn.antiwindup!r}")
+
+        # ===== Servo lag =====
+        # clamp_then_lag (default): servo chases the already-clamped command, so
+        # its state never exceeds the rail (no hidden windup). lag_then_clamp:
+        # servo chases the raw command and a mechanical stop clips its output.
+        target = delta_clamped if scn.servo_order == "clamp_then_lag" else delta_raw
         if scn.tau_servo > 0.0:
-            delta_servo += servo_alpha * (delta_cmd - delta_servo)
+            delta_servo += servo_alpha * (target - delta_servo)
         else:
-            delta_servo = delta_cmd
+            delta_servo = target
+        delta_act = np.clip(delta_servo, -lim, lim)   # mechanical stop (no-op for clamp_then_lag)
 
-        # ----- Actuator saturation (clamps the servo POSITION) -----
-        delta_act = np.clip(delta_servo, -lim, lim)
-        # "Saturated" now means the physical clamp is active (servo pinned at
-        # the stop), NOT merely cmd != act -- with lag those differ on almost
-        # every tick, which would wrongly trip the anti-windup logic below.
-        # With tau_servo=0 this reduces to the old delta_cmd != delta_act.
-        saturated = delta_servo != delta_act
-
-        # ----- Integrator update (this is where anti-windup lives) -----
-        # Without care, i_term keeps integrating Ki*e while we're pinned at the
-        # limit -- but extra i_term does NOTHING (delta is already clipped), so
-        # it just piles up and must be "unwound" later, causing overshoot.
-        if scn.antiwindup == "none":
-            i_term += scn.Ki * e * scn.dt
-
-        elif scn.antiwindup == "conditional":
-            # "Conditional integration" / clamping: only integrate when doing
-            # so does NOT push us further into saturation. If we're saturated
-            # AND the error would drive delta_cmd even harder against the same
-            # limit (sign(e) == sign(delta_cmd)), we FREEZE the integrator.
-            pushing_deeper = saturated and (np.sign(e) == np.sign(delta_cmd))
-            if not pushing_deeper:
-                i_term += scn.Ki * e * scn.dt
-
-        elif scn.antiwindup == "back_calc":
-            # Back-calculation: always integrate, but bleed the integrator at
-            # rate (1/Tt) * (delta_act - delta_servo). Phase 0.3 note: we bleed
-            # on the CLAMP mismatch (act - servo), not (act - cmd) as in 0.2.
-            # With lag, act != cmd on almost every tick just because the servo
-            # is still traveling -- bleeding on that would add a whole new
-            # feedback path that is active even in the linear regime. Windup is
-            # about authority DISCARDED at the stop; lag only delivers it late.
-            # With tau_servo=0, delta_servo == delta_cmd and this is identical
-            # to the 0.2 line.
-            i_term += (scn.Ki * e + (delta_act - delta_servo) / scn.Tt) * scn.dt
-
-        else:
-            raise ValueError(f"unknown antiwindup mode: {scn.antiwindup!r}")
-
-        # ----- Plant dynamics (uses the DELIVERED gimbal, not the command) -----
+        # ===== Plant dynamics (uses the DELIVERED gimbal) =====
         torque = T * L * np.sin(delta_act) + scn.bias_torque
         alpha = torque / I
 
         # Semi-implicit Euler: update rate, then angle.
-        omega += alpha * scn.dt
-        theta += omega * scn.dt
+        omega += alpha * dt
+        theta += omega * dt
 
-        hist["t"][i] = i * scn.dt
+        hist["t"][i] = i * dt
         hist["theta"][i] = theta
         hist["omega"][i] = omega
-        hist["delta_cmd"][i] = delta_cmd
+        hist["delta_cmd"][i] = delta_raw          # raw controller output (pre-clamp)
+        hist["delta_clamped"][i] = delta_clamped
         hist["delta_servo"][i] = delta_servo
         hist["delta_act"][i] = delta_act
         hist["i_term"][i] = i_term
@@ -212,15 +255,21 @@ def metrics(scn: Scenario, h):
     is what reveals integrator windup and lost damping.
 
     Two distinct saturation measures (they differ once the servo lags):
-      clip_frac -- fraction of run the controller ASKED for more than the limit
-      sat_time  -- seconds the servo was PHYSICALLY pinned at the stop
-                   (delta_servo beyond the clamp); this is the open-loop time.
+      clip_time -- seconds the CONTROLLER asked for more than the limit (the
+                   firmware clamp was active). This drives windup and is what the
+                   anti-windup logic keys off.
+      rail_time -- seconds the AIRFRAME actually felt the gimbal at the stop
+                   (|delta_act| >= limit). With clamp_then_lag the servo reaches
+                   the rail LATE and leaves it late, so rail_time < clip_time.
     """
     lim = scn.gimbal_limit_deg
-    cmd_deg = np.rad2deg(h["delta_cmd"])
+    cmd_deg = np.rad2deg(h["delta_cmd"])       # raw controller output
+    act_deg = np.rad2deg(h["delta_act"])       # delivered to airframe
     theta_deg = np.rad2deg(h["theta"])
     clipped = np.abs(cmd_deg) > lim + 1e-9
-    pinned = h["delta_servo"] != h["delta_act"]
+    # "at the rail" = within 1% of the stop. A strict == would read ~0 under
+    # clamp_then_lag, where the servo asymptotes toward the rail without crossing.
+    railed = np.abs(act_deg) >= 0.99 * lim
 
     start_sign = np.sign(scn.theta0_deg) or 1.0
     overshoot = -start_sign * (start_sign * theta_deg).min()   # signed, opposite side
@@ -234,7 +283,8 @@ def metrics(scn: Scenario, h):
         "peak_theta": np.abs(theta_deg).max(),
         "clip_frac": clipped.mean(),
         "t_first_clip": h["t"][np.argmax(clipped)] if clipped.any() else None,
-        "sat_time": pinned.sum() * scn.dt,
+        "clip_time": clipped.sum() * scn.dt,
+        "rail_time": railed.sum() * scn.dt,
         "overshoot": overshoot,
         "t_settle": t_settle,
         "settled": settled,
@@ -254,7 +304,8 @@ def summarize(scn: Scenario, h):
     print(f"     overshoot past target = {m['overshoot']:+.2f} deg | "
           f"settled (|theta|<0.5) by {m['t_settle']:.2f}s")
     if scn.tau_servo > 0.0:
-        print(f"     servo pinned at stop for {m['sat_time']:.3f}s")
+        print(f"     firmware clamp active {m['clip_time']*1e3:.0f} ms | "
+              f"gimbal at rail {m['rail_time']*1e3:.0f} ms")
 
 
 # ---------------- Scenario library ----------------

@@ -65,39 +65,44 @@ A controller that holds and tracks commanded attitude in simulation despite nois
   constraint never binds inside this grid; the 45-deg limit always fails first.
 
 ### 2026-07-20 — Phase 0.3: first-order servo lag
-- Added a servo pole between controller and clamp in `simulate()`:
-  `delta_cmd -> delta_servo (lag) -> delta_act (clamp)`. Exact discretization
-  `delta_servo += (1-exp(-dt/tau))*(delta_cmd-delta_servo)`. `tau_servo` is a
-  `Scenario` field, default **10.6 ms (15 Hz)**; `tau_servo=0` is an exact
-  passthrough. All Phase-0.2 scenarios + the envelope BASE are pinned to
-  tau=0, so the theta0=10 regression and everything else reproduce 0.2 exactly.
-  Anti-windup now keys off servo POSITION at the stop, not cmd!=act (see
-  [[servo-lag]] for why). New analysis lives in `sim/servo_lag.py` (imports the
-  one `simulate()`; adds nothing to the control law).
-- **Why lag erodes damping:** delivered gimbal ~ command shifted back by tau, so
-  effective damping gain `Kd_eff = Kd - tau*Kp`. Poison `tau*Kp ~ tau*wn^2`
-  (quadratic) beats medicine `Kd ~ wn` (linear) at `wn_crit = 2*zeta/tau ~ 132
-  rad/s`. Exact: 3rd-order Routh gives the same `2*zeta*wn > tau*wn^2`.
-- **Task 1 (fig `0.3-baseline-lag.png`):** theta0=10, wn=6 — lag nearly invisible.
-  Erosion only 4.5%; overshoot +0.454 -> +0.459 deg, settling unchanged. Ki=0 so
-  the integrator is idle => the change is pure phase, not windup. As predicted.
-- **Task 2 (fig `0.3-wn-sweep.png`):** overshoot/settling vs wn, tau fixed.
-  Sim onset of a sustained (clamp-bounded) **limit cycle** at wn ~ 114, just
-  under the linear 132. **Deliverable "max loop speed for this actuator":**
-  practical ceiling wn <~ 40 rad/s (<30% damping erosion). No-lag stays fast/
-  stable at every wn — the death is caused by the lag, not by high gain.
-- **Task 3 (fig `0.3-windup-lag.png`):** theta0=30, +0.2 N*m bias. Lag adds only
-  **~11 ms** time-at-stop (112 -> 123 ms, conditional AW), overshoot unchanged.
-  **Milder than I expected** — at wn=6 the lag/windup coupling is 2nd order.
-- **Task 4 (figs `0.3-envelope-lag.png`, `0.3-envelope-fast.png`):** SURPRISE —
-  at the design wn=6 the recoverable envelope is **essentially unchanged**
-  (2617 -> 2616, one point). Envelope is saturation-limited: bang-bang arcs last
-  hundreds of ms, the 10 ms servo is negligible, and wn=6 is 22x below wn_crit.
-  Push to the wn=40 ceiling and the lag carves a visible band off the fast
-  corners: **2617 -> 2338 (-10.7%)**. So lag's envelope cost is gated by loop
-  speed, like everything else in 0.3.
-- Run: `python sim/servo_lag.py` (~3 min; four 61x61 envelope sweeps dominate).
-  Regression harness still `python sim/pitch_1dof.py`.
-- TODO for me: learning-log entry in my own words on WHY the delay reads as
-  negative damping (the "brakes applied a beat late push instead" picture),
-  before Phase 0.4 (thrust curve).
+- Added a servo pole in `simulate()`, default order **clamp_then_lag** (firmware
+  limit, then servo): `delta_raw -> delta_clamped (+/-5) -> delta_servo (lag) ->
+  delta_act`. Exact ZOH discretization. `tau_servo` default **10.6 ms (15 Hz)**,
+  `servo_order` and `dt_ctrl` are new `Scenario` fields. `tau_servo=0` is an exact
+  passthrough for BOTH orderings; Phase-0.2 scenarios + envelope BASE pinned to
+  tau=0, so 0.2 reproduces exactly. Anti-windup keys off the **firmware clamp**
+  (`delta_raw != delta_clamped`), not the servo position (see [[servo-lag]]).
+
+### 2026-07-20 (later) — Phase 0.3 REVISED after review
+The first pass had real quantitative errors. Corrected, all checked against exact
+cubic roots / measured from logs:
+- **Item 0 (blocking):** three of the four 0.2 regression asserts were DEAD on the
+  committed tree — `plot_saturation()` wrote to a `figures/` folder never tracked
+  in git, so on a clean checkout it raised `FileNotFoundError` *before* the asserts
+  and "regression OK" never printed. Rerouted plots to `out/` and added
+  `sim/test_regression.py` (no plotting, exit code) so a savefig can never shadow a
+  check again. All four now green.
+- **zeta_eff was wrong.** Naive `zeta - wn*tau/2` (4.5% erosion at wn=6) dropped the
+  `tau*Kd*alpha` reduced-inertia term. Correct: `zeta_eff ~ zeta + wn*tau*(zeta^2
+  - 1/2)`, crossover at **zeta = 1/sqrt(2)**. Below it lag erodes, above it lag
+  **IMPROVES** damping; our zeta=0.7 is the null (true erosion 0.2%, not 4.5%).
+  **Headline (fig `0.3-zeta-sweep.png`, measured by Prony fit):** zeta 0.5->0.482,
+  0.7->0.699, **0.9->0.925 (better!)**. Matches exact roots to <0.001.
+- **Ceiling recomputed from exact roots (fig `0.3-wn-sweep.png`):** the "wn~40" was
+  a naive-formula artifact (at wn=40 true zeta_eff=0.407, not 2nd order at all).
+  Real ceilings: **wn <~ 18** (servo pole >= 3x pair -> still 2nd order; use this),
+  wn <~ 33 (zeta_eff >= 0.5). wn_crit = 132 stands (fig `0.3-wncrit-vs-invtau.png`
+  confirms wn_crit vs 1/tau is a line, slope 2*zeta).
+- **The "114" onset was NOT subcritical (fig `0.3-onset-window.png`).** Below the
+  boundary every IC decays given time; the apparent 10-deg-step onset climbs with
+  the window (112 at 10 s -> 129 at 80 s -> wn_crit). It's a finite-window artifact
+  of zeta_eff -> 0, plus a small (~4 rad/s) ZOH-delay term that tracks
+  `2*zeta/(tau + dt_ctrl/2)`. `dt_plant = dt_ctrl = 1 ms` in 0.2 (now separable).
+- **Task 3 windup (clamp_then_lag):** firmware-clamp time RISES with lag
+  (111.5 -> 133 ms, conditional AW), time-at-rail DROPS (114 -> 91.5 ms), overshoot
+  null. The earlier "+11 ms" used the wrong lag_then_clamp model.
+- Run: `python sim/servo_lag.py` (zeta/baseline/wn/onset/windup/envelopes) +
+  `python sim/servo_analysis.py` (root analysis). Regression: `python
+  sim/test_regression.py`.
+- TODO for me: learning-log entry in my own words on the zeta=1/sqrt(2) crossover
+  (why a late correction can HELP a heavily-damped loop), before Phase 0.4.
