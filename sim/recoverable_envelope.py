@@ -36,6 +36,7 @@ BASE = Scenario(
     name="envelope point",
     Ki=0.3, antiwindup="conditional",
     bias_torque=0.0, gimbal_limit_deg=5.0,
+    tau_servo=0.0,          # Phase 0.2 envelope = NO servo lag (reference)
     t_end=3.0, dt=0.001,
 )
 

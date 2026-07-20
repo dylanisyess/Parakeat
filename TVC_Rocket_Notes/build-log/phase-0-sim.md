@@ -63,3 +63,41 @@ A controller that holds and tracks commanded attitude in simulation despite nois
   would start near -sqrt(2*689*45) ~ -250 deg/s — outside the swept range,
   so the bottom edge of the map shows no failures. The 2.5 s burn-window
   constraint never binds inside this grid; the 45-deg limit always fails first.
+
+### 2026-07-20 — Phase 0.3: first-order servo lag
+- Added a servo pole between controller and clamp in `simulate()`:
+  `delta_cmd -> delta_servo (lag) -> delta_act (clamp)`. Exact discretization
+  `delta_servo += (1-exp(-dt/tau))*(delta_cmd-delta_servo)`. `tau_servo` is a
+  `Scenario` field, default **10.6 ms (15 Hz)**; `tau_servo=0` is an exact
+  passthrough. All Phase-0.2 scenarios + the envelope BASE are pinned to
+  tau=0, so the theta0=10 regression and everything else reproduce 0.2 exactly.
+  Anti-windup now keys off servo POSITION at the stop, not cmd!=act (see
+  [[servo-lag]] for why). New analysis lives in `sim/servo_lag.py` (imports the
+  one `simulate()`; adds nothing to the control law).
+- **Why lag erodes damping:** delivered gimbal ~ command shifted back by tau, so
+  effective damping gain `Kd_eff = Kd - tau*Kp`. Poison `tau*Kp ~ tau*wn^2`
+  (quadratic) beats medicine `Kd ~ wn` (linear) at `wn_crit = 2*zeta/tau ~ 132
+  rad/s`. Exact: 3rd-order Routh gives the same `2*zeta*wn > tau*wn^2`.
+- **Task 1 (fig `0.3-baseline-lag.png`):** theta0=10, wn=6 — lag nearly invisible.
+  Erosion only 4.5%; overshoot +0.454 -> +0.459 deg, settling unchanged. Ki=0 so
+  the integrator is idle => the change is pure phase, not windup. As predicted.
+- **Task 2 (fig `0.3-wn-sweep.png`):** overshoot/settling vs wn, tau fixed.
+  Sim onset of a sustained (clamp-bounded) **limit cycle** at wn ~ 114, just
+  under the linear 132. **Deliverable "max loop speed for this actuator":**
+  practical ceiling wn <~ 40 rad/s (<30% damping erosion). No-lag stays fast/
+  stable at every wn — the death is caused by the lag, not by high gain.
+- **Task 3 (fig `0.3-windup-lag.png`):** theta0=30, +0.2 N*m bias. Lag adds only
+  **~11 ms** time-at-stop (112 -> 123 ms, conditional AW), overshoot unchanged.
+  **Milder than I expected** — at wn=6 the lag/windup coupling is 2nd order.
+- **Task 4 (figs `0.3-envelope-lag.png`, `0.3-envelope-fast.png`):** SURPRISE —
+  at the design wn=6 the recoverable envelope is **essentially unchanged**
+  (2617 -> 2616, one point). Envelope is saturation-limited: bang-bang arcs last
+  hundreds of ms, the 10 ms servo is negligible, and wn=6 is 22x below wn_crit.
+  Push to the wn=40 ceiling and the lag carves a visible band off the fast
+  corners: **2617 -> 2338 (-10.7%)**. So lag's envelope cost is gated by loop
+  speed, like everything else in 0.3.
+- Run: `python sim/servo_lag.py` (~3 min; four 61x61 envelope sweeps dominate).
+  Regression harness still `python sim/pitch_1dof.py`.
+- TODO for me: learning-log entry in my own words on WHY the delay reads as
+  negative damping (the "brakes applied a beat late push instead" picture),
+  before Phase 0.4 (thrust curve).
