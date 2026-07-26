@@ -45,6 +45,8 @@ Next, in order:
 4. Move from PID toward LQR/LQI.
 5. Add a state estimator (complementary filter, then Kalman) fusing gyro + accel (+ mag).
 
+Full phase ladder with done-criteria: TVC_Rocket_Notes/phases.md.
+
 ## Conventions & things not to break
 - Python, numpy + matplotlib.
 - **Sign conventions are load-bearing.** Positive gimbal angle δ is DEFINED as the

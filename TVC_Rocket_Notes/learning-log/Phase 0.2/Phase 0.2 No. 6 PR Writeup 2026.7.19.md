@@ -6,7 +6,7 @@ anti-windup (back-calculation also implemented), scenario system with
 regression assertions, and the recoverable-envelope sweep.
 
 ## The two failure modes this phase was about
-[[failures accounted for - Phase 0.2 2026.7.12]]
+[[Phase 0.2 No. 3 failures accounted for 2026.7.12]]
 
 1. Saturation: the gimbal clips at ±5° while the controller demands more. The gains were derived by substituting the controller into the plant — a step that assumes δ_act = δ_cmd — so during a clip, all closed-loop predictions (settling, overshoot, damping) are void. Mitigation: gains chosen so ordinary disturbances stay under the limit (see gain budget)."
 2. Windup: while saturated, the error persists, so the integrator accumulates uselessly — the longer the pin, the bigger the debt, repaid as overshoot during recovery (+18.9° at θ₀=60°). Fix: conditional freeze during saturation (+2.1°)."
