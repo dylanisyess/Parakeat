@@ -97,6 +97,12 @@ class Scenario:
     name: str
     theta0_deg: float = 10.0        # initial pitch error (the "disturbance")
     omega0_deg: float = 0.0         # initial pitch RATE, deg/s
+    # Initial SERVO POSITION, deg. Default 0 = gimbal centred at t=0, which is
+    # every prior scenario's behaviour. Needed only to carry the full state
+    # (theta, omega, delta_servo) from one run into the next -- e.g. the
+    # up-then-down hysteresis sweep, where restarting the servo at centre would
+    # inject a spurious transient and fake a direction dependence.
+    delta_servo0_deg: float = 0.0
     theta_cmd_deg: float = 0.0      # commanded (target) pitch
     wn: float = 6.0                 # design natural frequency, rad/s
     zeta: float = 0.7               # design damping ratio
@@ -166,7 +172,7 @@ def simulate(scn: Scenario):
     omega = np.deg2rad(scn.omega0_deg)
     theta_cmd = np.deg2rad(scn.theta_cmd_deg)
     i_term = 0.0        # integral contribution to gimbal, rad (Ki folded in)
-    delta_servo = 0.0   # servo POSITION, rad -- starts centered
+    delta_servo = np.deg2rad(scn.delta_servo0_deg)   # servo POSITION, rad
     delta_raw = 0.0     # last controller output (held between control ticks)
     delta_clamped = 0.0 # firmware-clamped command (held between control ticks)
     saturated = False

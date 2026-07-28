@@ -27,6 +27,7 @@ from pitch_1dof import Scenario, simulate, metrics, k
 from recoverable_envelope import THETA0_DEG, OMEGA0_DEG, BASE as ENV_BASE, classify
 from servo_analysis import (effective_modes, zeta_eff_corrected, wn_crit,
                             _quiet_ceilings, ZETA, TAU)
+from lc_tools import envelope_fit
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 FIG_DIR = REPO_ROOT / "TVC_Rocket_Notes" / "figures"
@@ -70,25 +71,24 @@ def prony_zeta(t, y, order=3, skip_s=0.05):
     return -root.real / np.abs(root)
 
 
-def _extrema(t, y):
-    dy = np.diff(y)
-    idx = np.where(np.sign(dy[:-1]) != np.sign(dy[1:]))[0] + 1
-    return idx[np.abs(y[idx]) > 1e-7]
-
-
 def envelope_growth(t, y, t_lo):
     """Exponential growth rate (1/s) of the oscillation envelope after t_lo.
 
-    Linear fit of ln|extrema| vs time over t > t_lo. >0 growing, ~0 sustained
-    (limit cycle), <0 decaying. This is how we detect divergence/limit-cycle in
-    the wn sweep -- a magnitude tripwire cannot tell a slow divergence from a
-    large-but-decaying transient; the SIGN of this slope can.
+    Thin wrapper over lc_tools.envelope_fit so there is ONE envelope fitter in
+    the repo (that one subtracts DC first, refines peaks sub-sample, and returns
+    R^2 / a standard error). >0 growing, ~0 sustained, <0 decaying: a magnitude
+    tripwire cannot tell a slow divergence from a large-but-decaying transient;
+    the SIGN of this slope can.
+
+    Returns -inf when the fit is undefined. That is NOT a fabricated growth rate
+    -- it means fewer than 4 extrema exist after t_lo, i.e. the signal is not
+    oscillating in the window at all, and the callers here (which ask "is there
+    a sustained tail?") want that to read as "decayed". Anything that needs to
+    distinguish "decayed" from "unmeasurable" must call envelope_fit directly
+    and check .reason.
     """
-    idx = _extrema(t, y)
-    idx = idx[t[idx] > t_lo]
-    if len(idx) < 4:
-        return -np.inf                       # no sustained oscillation => decayed
-    return np.polyfit(t[idx], np.log(np.abs(y[idx])), 1)[0]
+    f = envelope_fit(t, y, t_lo=t_lo)
+    return f.sigma if f.ok else -np.inf
 
 
 def _pair(base):
@@ -109,7 +109,12 @@ def task_zeta():
     zetas_meas = [0.5, 0.7, 0.9]
     print("=== Zeta sweep (HEADLINE): wn=6, tau=10.6 ms, measured by Prony fit ===")
     print("  prediction: lag erodes zeta below 1/sqrt(2)=0.707, improves above it")
-    meas_nolag, meas_lag, exact = {}, {}, {}
+    meas_nolag, meas_lag, exact, form = {}, {}, {}, {}
+    eps = wn * TAU
+    print(f"  first-order formula: zeta_eff = zeta + eps*(zeta^2 - 1/2), "
+          f"eps = wn*tau = {eps:.4f}")
+    print(f"  {'zeta':>5s} {'no-lag meas':>12s} {'lag meas':>9s} {'exact':>8s} "
+          f"{'formula':>8s} {'form-exact':>11s} {'form-meas':>10s} {'effect':>9s}")
     for z in zetas_meas:
         base = Scenario(name="z", theta0_deg=2.0, wn=wn, zeta=z, Ki=0.0,
                         t_end=6.0, dt=DT)
@@ -118,9 +123,20 @@ def task_zeta():
         meas_nolag[z] = prony_zeta(h0["t"], np.rad2deg(h0["theta"]), order=2)
         meas_lag[z] = prony_zeta(h1["t"], np.rad2deg(h1["theta"]), order=3)
         exact[z] = effective_modes(wn, z, TAU)[0]
-        eff = "erodes" if meas_lag[z] < z - 1e-3 else ("improves" if meas_lag[z] > z + 1e-3 else "null")
-        print(f"  zeta={z:.2f}: no-lag {meas_nolag[z]:.3f} | lag {meas_lag[z]:.3f} "
-              f"(exact {exact[z]:.3f}) -> {eff}")
+        form[z] = zeta_eff_corrected(wn, z, TAU)
+        eff = ("erodes" if meas_lag[z] < z - 1e-3
+               else ("improves" if meas_lag[z] > z + 1e-3 else "null"))
+        print(f"  {z:5.2f} {meas_nolag[z]:12.4f} {meas_lag[z]:9.4f} {exact[z]:8.4f} "
+              f"{form[z]:8.4f} {form[z]-exact[z]:+11.4f} {form[z]-meas_lag[z]:+10.4f} "
+              f"{eff:>9s}")
+    errs_e = [abs(form[z] - exact[z]) for z in zetas_meas]
+    errs_m = [abs(form[z] - meas_lag[z]) for z in zetas_meas]
+    print(f"  formula vs exact roots : max |err| = {max(errs_e):.4f}  "
+          f"(mean {np.mean(errs_e):.4f})")
+    print(f"  formula vs measurement : max |err| = {max(errs_m):.4f}  "
+          f"(mean {np.mean(errs_m):.4f})")
+    print(f"  formula values at eps = {eps:.4f}: " +
+          ", ".join(f"zeta={z:.1f} -> {form[z]:.4f}" for z in zetas_meas))
 
     # Fine exact-root curve for the backdrop.
     zfine = np.linspace(0.4, 0.94, 200)

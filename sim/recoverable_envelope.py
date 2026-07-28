@@ -27,6 +27,11 @@ from matplotlib.patches import Patch
 from pitch_1dof import Scenario, simulate, k
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
+# Curated figures live here. The old repo-root figures/ folder is retired and
+# does not exist on a clean checkout -- writing there made this script's final
+# savefig raise FileNotFoundError, which is the same failure mode that shadowed
+# the Phase 0.2 asserts. mkdir below so it can never silently vanish again.
+FIG_DIR = REPO_ROOT / "TVC_Rocket_Notes" / "figures"
 
 # ---------------- Sweep definition ----------------
 THETA0_DEG = np.arange(0.0, 60.0 + 0.5, 1.0)      # 0..60 step 1  (61)
@@ -149,4 +154,5 @@ if __name__ == "__main__":
     frac = 100.0 * recovered.mean()
     print(f"  {recovered.sum()} / {recovered.size} points recovered ({frac:.0f}%)")
     boundary_report(recovered)
-    plot_envelope(recovered, REPO_ROOT / "figures" / "0.2_recoverable_envelope.png")
+    FIG_DIR.mkdir(parents=True, exist_ok=True)
+    plot_envelope(recovered, FIG_DIR / "0.2_recoverable_envelope.png")
