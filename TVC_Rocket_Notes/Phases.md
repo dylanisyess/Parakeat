@@ -10,7 +10,7 @@
 
 _(0.4–0.7 order is negotiable — noise before LQR is also defensible. This is the sequence from your README roadmap.)_
 
-### Phase 1 — Avionics & sensing _(first hardware)_
+### Phase 1 — Avionics & sensing 
 
 Build/buy the flight computer: MCU (Teensy/STM32/ESP32), 9-DOF IMU, barometer, SD logging, LiPo, two high-speed metal-gear servos. Port the estimator from 0.7 onto it. **The sim's dt becomes a real loop rate with real jitter.** Done when: you rotate the board by hand and the attitude estimate tracks truth with low drift. This is where "own the software" pays off versus buying a BPS unit.
 
