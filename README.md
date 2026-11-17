@@ -1,184 +1,134 @@
-# TVC Rocket — An Open Thrust-Vector Flight Control Stack
+# Parakeat
 
-An open-source thrust-vector-control (TVC) flight control system for model rockets,
-developed simulation-first and documented as it's built.
+**Model-based thrust-vector control, developed in simulation and explained as it is built.**
 
-**The control system is the project.** The rocket is the demonstrator. Existing hobby
-TVC rockets — most notably [BPS.space](https://bps.space) — publish their hardware but
-keep the flight software closed. This repository is an attempt to fill that gap: an open,
-readable, thoroughly documented control stack, including the derivations and the reasoning
-behind every design decision, not just the finished code.
+Parakeat is an open-source TVC controls project. Its goal is to make the path from a vehicle model to controller gains understandable and reproducible: derive the gains, test actuator and timing constraints, and document where the model stops being reliable. The rocket is the eventual demonstrator; the control system and its explanations are the contribution.
 
-> **Status: Phase 0 — simulation and control design.**
-> Nothing has flown. Nothing should fly until it is stable in simulation.
+**Current stage:** single-axis simulation. Gimbal saturation and anti-windup are implemented; Phase 0.3 adds servo lag and sampled-control analysis. Phase 0.3 validation is still in progress. This is not flight-ready software.
 
----
+[Graph analysis](TVC_Rocket_Notes/analysis/phase-0.3-graphs.md) · [Learning notes](TVC_Rocket_Notes/learning-log/phase-0.3-index.md) · [Roadmap](TVC_Rocket_Notes/Phases.md) · [Validation](TVC_Rocket_Notes/analysis/phase-0.3-validation.md) · [Contributing](CONTRIBUTING.md)
 
-## Current result
+## What is implemented
 
-A minimal single-axis (pitch) rigid-body simulation with a gimbaled thrust vector and a
-PID attitude controller, recovering from a 10° initial disturbance.
+- One shared pitch simulation with constant thrust and rigid-body rotational dynamics.
+- PD gains derived from control effectiveness and a desired response; an optional integral term for bias rejection.
+- A configurable gimbal limit, conditional integration, and back-calculation anti-windup.
+- A first-order servo model with separate raw, limited, and delivered commands.
+- Separate controller and plant time steps, continuous PD pole analysis, and a sampled linear reference model.
+- Recoverable-initial-condition sweeps and exploratory nonlinear oscillation experiments.
 
-![Pitch response](figures/pitch_pid_response.png)
+The intended gain-design workflow is still being developed. The current code derives **Kp and Kd**; **Ki is supplied**, and all gains depend on the assumed vehicle and actuator model.
 
-Four runs, chosen to isolate what each control term actually does:
+## What Phase 0.3 shows
 
-| Run | Behavior | Why |
-|---|---|---|
-| **P only** | Oscillates forever, constant amplitude | No energy is removed from the system |
-| **PD** | Settles in ~1 s, ~5% overshoot | Rate feedback provides damping |
-| **PD + bias torque** | Settles at **9.7° off target** | PD needs a standing error to fight a constant torque |
-| **PID + bias torque** | Settles at **0°** | The integrator winds up an offset that cancels the bias |
+Servo lag adds a state to the loop. Its effect depends on the gains, sampling, and operating regime; it cannot be summarized by “subtract some damping.”
 
-Peak gimbal command in the PD run was 2.6° — comfortably inside the ±5° a real gimbal
-allows, which is the first sign the gains are physically realizable.
+![Continuous PD damping versus design natural frequency: cubic roots and two approximations](TVC_Rocket_Notes/figures/0.3-zeta-eff-formulas.png)
 
----
+*This is a continuous, unclipped PD calculation. The black curve is the cubic-root reference for that model. The roughly 18 rad/s marker is a chosen pole-separation criterion, not a universal operating limit. The low-frequency approximation fails as the requested response becomes faster. [Read the analysis](TVC_Rocket_Notes/analysis/phase-0.3-graphs.md#03-zeta-eff-formulas).*
 
-## The model
+Three stability numbers describe **different models**, at design damping ratio 0.7 and servo time constant 10.6 ms:
 
-The rocket is treated as a rigid body rotating in one plane. The state is the pitch angle
-θ and the pitch rate θ̇.
+| Model | Critical design natural frequency |
+|---|---:|
+| Continuous PD with first-order servo | 132.0755 rad/s |
+| Approximation using servo time constant + half the controller period | 126.1261 rad/s |
+| Sampled PD with a 1 ms held command | 116.2915 rad/s |
 
-Thrust `T` leaves a nozzle gimbaled by angle `δ` from the body axis, at a moment arm `L`
-below the center of gravity. The component of thrust perpendicular to the body,
-`T·sin δ`, applies a torque:
+The last value comes from the sampled transition matrix. It is a local, small-angle, unsaturated **PD** boundary, not a safe gain recommendation or a certification of the **PID** envelope experiments.
 
-```
-I · θ̈ = T · L · sin δ
-```
+For the slower baseline (design natural frequency 6 rad/s, damping ratio 0.7), a matched 10° disturbance comparison gives overshoot **0.4570° without lag** and **0.4620° with lag**. Both use a 0.5 ms controller period and plant step. These values were reproduced in the [documentation snapshot](TVC_Rocket_Notes/results/phase-0.3/documentation-snapshot.json); they do not establish convergence by themselves.
 
-For small gimbal angles (real gimbals are limited to roughly ±5°), `sin δ ≈ δ`, giving a
-linear plant:
+All 18 existing Phase 0.3 figures have [individual analyses](TVC_Rocket_Notes/analysis/phase-0.3-graphs.md), including withdrawn historical interpretations and provisional nonlinear findings.
 
-```
-θ̈ = (T·L / I) · δ  =  k · δ
-```
+## Run locally
 
-This is a **double integrator**: gimbal angle sets angular *acceleration*, which integrates
-twice to reach angle. That structure is the whole reason the control problem is nontrivial.
+The current validation used Python 3.14 with NumPy 2.5.1. The code uses NumPy and Matplotlib; other Python versions have not been certified by this documentation pass.
 
-### Why proportional control alone cannot work
-
-With a PID controller `δ = Kp·e + Ki·∫e dt + Kd·ė` and P-only gains, the closed loop becomes:
-
-```
-θ̈ + k·Kp·θ = 0
-```
-
-An undamped oscillator — a mass on a spring with no friction. The P term supplies a
-restoring force but **nothing dissipates energy**, so the rocket rocks back and forth
-indefinitely. Increasing Kp makes it oscillate *faster*, not better. On a double-integrator
-plant, rate feedback is not optional.
-
-Adding the derivative term:
-
-```
-θ̈ + k·Kd·θ̇ + k·Kp·θ = 0
-```
-
-### Choosing gains on paper, not by trial and error
-
-Comparing the closed loop to the standard damped oscillator
-`θ̈ + 2ζωₙ·θ̇ + ωₙ²·θ = 0` lets the gains be solved for directly:
-
-```
-Kp = ωₙ² / k
-Kd = 2·ζ·ωₙ / k
-```
-
-Pick the closed-loop behavior you want — ωₙ (how fast it corrects) and ζ (how damped) —
-and the gains follow. This repo uses ωₙ = 6 rad/s and ζ = 0.7 (fast, ~5% overshoot).
-This is pole placement, and it's the conceptual bridge to LQR later: choose the dynamics,
-solve for the gains.
-
-The **integral term** does nothing against a pure initial-angle disturbance. It exists to
-cancel *constant* torque biases — a crooked motor mount, a CG offset — which are guaranteed
-on real hardware.
-
-### Sign conventions (read this before touching hardware)
-
-Positive `δ` is **defined** as the gimbal deflection that produces positive pitch torque.
-That's a legal shortcut in simulation, but on real hardware the mapping from servo command
-to physical torque direction must be verified by hand.
-
-A reversed sign turns negative feedback into positive feedback. The vehicle does not
-oscillate — it **diverges immediately**. This is one of the most common first-flight failures.
-
----
-
-## Running it
-
-Requires Python 3.11+.
-
-```bash
-pip install numpy matplotlib
+```powershell
+python -m pip install -r requirements.txt
+python sim/test_regression.py
 python sim/pitch_1dof.py
 ```
 
-### Things worth trying
+The regression harness runs independently of plotting. The pitch demo writes diagnostic plots to ignored `out/`.
 
-The fastest way to build intuition is to change one parameter, predict the result, then run it:
+To reproduce the numerical report used by the documentation:
 
-- Set `zeta = 0.2` → the response should overshoot hard and ring several times.
-- Set `wn = 12` → the controller gets faster, but watch the gimbal command blow past the
-  ±5° limit. That's the simulation telling you it's demanding more than real hardware can give.
+```powershell
+python sim/phase03_snapshot.py
+```
 
----
+This writes a JSON snapshot containing scenario parameters, timing, metrics, environment and source revision. It does not rerun the full envelope grids or establish nonlinear convergence.
+
+| Script | Purpose | Output / caveat |
+|---|---|---|
+| `sim/pitch_1dof.py` | Saturation and anti-windup examples | Diagnostic plots in `out/` |
+| `sim/test_regression.py` | Numerical regression checks | 26 checks passed on 2026-11-17 |
+| `sim/phase03_snapshot.py` | Baseline, damping, windup and linear boundaries | JSON in `TVC_Rocket_Notes/results/phase-0.3/` |
+| `sim/servo_analysis.py` | Continuous roots and approximation plots | Overwrites curated figures; historical scaling caption needs repair |
+| `sim/servo_lag.py` | Baseline, gain sweep, windup and envelopes | Expensive sweeps; known onset/plotting defects described in validation notes |
+| `sim/limit_cycle.py s4` | Selected nonlinear experiment section | Can take substantial time; writes figures and ignored results |
+
+Running `limit_cycle.py` without a recognized section runs all sections. Some reanalysis sections require earlier saved results. Consult the [figure register](TVC_Rocket_Notes/build-log/phase-0.3-figure-register.md) before regenerating artifacts.
+
+## Model and controller
+
+The current model rotates in one plane:
+
+$$I\ddot\theta = TL\sin\delta_{act} + \tau_{bias}, \qquad k=\frac{TL}{I}.$$
+
+For a fixed target, the controller uses angle error and measured angular rate:
+
+$$\delta_{raw}=K_p(\theta_{ref}-\theta)-K_d\omega+i,\qquad K_p=\frac{\omega_n^2}{k},\quad K_d=\frac{2\zeta\omega_n}{k}.$$
+
+These gain formulas match the ideal small-angle, no-lag PD model. The servo changes the actual modes; clipping further invalidates a purely linear description. When enabled, the integral contribution `i` accumulates `Ki * error`, subject to the selected anti-windup rule.
+
+The default chain is **controller → firmware clamp → servo lag → delivered gimbal**. The servo follows the limited command with time constant 10.6 ms, an assumed approximately 15 Hz small-signal bandwidth. Setting `tau_servo=0` bypasses the lag.
+
+The servo update is exact for a held target over a plant step. The rigid-body update uses **semi-implicit Euler: rate first, then angle**. Exact servo integration does not make the coupled simulation exact.
+
+**Sign convention:** positive gimbal angle produces positive pitch torque. The derivative term uses measured rate, not a numerical derivative of noisy angle. The servo-to-torque sign must eventually be verified physically; reversing it reverses the feedback.
+
+## Validation status
+
+The existing **26/26 regression checks pass**, and the documentation snapshot has been rerun. Full phase completion still requires:
+
+- Unclipped inputs and explicit unknown/failed-fit handling in the older onset analysis.
+- Consistent state/command timestamps and plot/metric thresholds.
+- Focused plant-step convergence with controller period and gains held fixed.
+- Retained core sweep data and corrected or retired historical figure interpretations.
+
+Nonlinear experiments are retained as research observations. Repeatability at one integration step does not establish convergence of an attracting physical orbit. See [validation and limitations](TVC_Rocket_Notes/analysis/phase-0.3-validation.md).
 
 ## Roadmap
 
-Each rung is a real, showable result, and de-risks the next.
+| Stage | Status | Scope |
+|---|---|---|
+| 0.1–0.2 | Implemented | Pitch dynamics, derived PD gains, saturation, anti-windup and recovery grid |
+| 0.3 | In progress | Servo lag, sampling, evidence consolidation and convergence |
+| 0.4–0.7 | Planned | Thrust curve, sensor noise, LQR/LQI comparison and state estimation |
+| 1–2 | Planned | Avionics identification and constrained EDF test stand |
+| 3–4 | Future | Optional EDF hopper; eventual TVC-stabilized rocket ascent |
 
-- [x] **0.1** — 1-DOF pitch dynamics + PID, stable in simulation
-- [ ] **0.2** — Enforce ±5° gimbal saturation
-- [ ] **0.3** — Servo lag (first-order, ~15 Hz bandwidth); the gimbal cannot move instantly
-- [ ] **0.4** — Real motor thrust curve, so control authority varies mid-burn
-- [ ] **0.5** — IMU sensor noise
-- [ ] **0.6** — LQR / LQI, benchmarked against PID
-- [ ] **0.7** — State estimation: complementary filter, then Kalman (gyro + accel + mag)
-- [ ] **1** — Avionics bring-up; attitude estimate verified on the bench
-- [ ] **2** — Electric ducted fan (EDF) thrust-vectoring test stand — holds attitude, rejects disturbances
-- [ ] **3** — EDF hopper: untethered, self-stabilizing, lands upright
-- [ ] **4** — Solid-motor flight with TVC-stabilized ascent
+Propulsive landing is a stretch goal. A pitch simulation is not a flight model: translation, coupled attitude and roll behavior, changing mass properties, sensor behavior and recovery logic remain later work. See the [phase ladder](TVC_Rocket_Notes/Phases.md).
 
-Development is deliberately **simulation-first**, then EDF, then solid motors. Solid motors
-burn for 1–3 seconds, can't be throttled, and leave you with an unstable unpowered projectile
-after burnout — a terrible place to *learn* control. The controller gets good on safe,
-reusable, throttleable hardware first.
+## Documentation and AI assistance
 
----
+The notes record derivations, predictions, corrections and unresolved questions. AI tools assist with implementation, analysis and drafting. AI-assisted learning notes are labelled as drafts for the author's review; generated prose is not evidence of personal understanding or hardware validation. The control loop, dynamics and estimator must remain explainable and reviewable.
 
-## Repository layout
+| Location | Contents |
+|---|---|
+| `sim/` | Simulation, analysis, regression checks and report generation |
+| `TVC_Rocket_Notes/analysis/` | GitHub-readable graph analysis and validation status |
+| `TVC_Rocket_Notes/learning-log/` | Connected concept notes, also readable in Obsidian |
+| `TVC_Rocket_Notes/decisions/` | Modeling choices and rationale |
+| `TVC_Rocket_Notes/figures/` | Curated figures |
+| `TVC_Rocket_Notes/results/` | Retained numerical evidence |
+| `out/` | Ignored scratch output |
 
-```
-sim/                      Simulation and control code
-TVC_Rocket_Notes/         Obsidian vault — design decisions, control-theory log, build log, figures
-TVC_Rocket_Notes/figures/ Plots referenced by this README
-CLAUDE.md                 Project context and working 
+## Use and license
 
-conventions
-```
+This repository is for simulation and learning. It has not been qualified for flight or hardware control. Simulation stability is one early check, not sufficient flight validation.
 
-The notes folder is not an afterthought. The derivations, the decisions, and the record of
-what didn't work are as much the contribution as the code.
-
----
-
-## Safety
-
-Model rocketry is only safe inside an established framework. This project follows the
-NAR/Tripoli safety code, uses commercial motors only, and flies exclusively at sanctioned
-club launch sites. Motors up to class G are model-rocket class; H and above are high-power
-and require certification.
-
-**Do not fly a thrust-vectored, finless rocket without a club, a sanctioned site, and adult
-supervision.** A finless vehicle depends entirely on its software to stay pointed in a safe
-direction, which is precisely why the software is developed in simulation first, and why
-every line of the control path in this repo is documented rather than pasted.
-
----
-
-## License
-
-Apache 2.0. Use it, fork it, fly it — safely.
+Licensed under [Apache 2.0](LICENSE).
