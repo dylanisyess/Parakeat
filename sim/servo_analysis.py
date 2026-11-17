@@ -159,8 +159,12 @@ def plot_wncrit_vs_invtau():
             label=f"line through origin, slope 2*zeta = {2*ZETA:.2f}")
     ax.set_xlabel("1 / tau  (1/s)")
     ax.set_ylabel("wn_crit  (rad/s)")
-    ax.set_title(f"Hard stability edge: wn_crit = 2*zeta/tau (slope {slope:.2f})\n"
-                 f"time-domain sim measures slope 1.44 (+2.8%, numerical damping)")
+    # The old second title line quoted a "time-domain measured slope 1.44
+    # (+2.8 %)" that this function never computed (hard-coded). Removed in the
+    # Phase 0.3 validation; that +2.8 % was plant-integrator bias (see
+    # sim/phase03_convergence.py). This plot is an ANALYTIC identity only.
+    ax.set_title(f"Continuous-time PD edge: wn_crit = 2*zeta/tau (slope {slope:.2f})\n"
+                 f"analytic Routh-Hurwitz identity, not a time-domain measurement")
     ax.set_xlim(0, inv.max() * 1.02)
     ax.set_ylim(0, wnc.max() * 1.05)
     ax.legend(fontsize=9, loc="upper left")

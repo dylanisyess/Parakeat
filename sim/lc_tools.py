@@ -29,6 +29,23 @@ so feed it whichever unit you intend to report, consistently.
 from dataclasses import dataclass, field
 import numpy as np
 
+# --------------------------------------------------------------------------
+# Fit status (Phase 0.3 validation). Every fit below exposes .status, one of
+#   OK            -- the fit ran and every reported number is finite;
+#   INDETERMINATE -- the fit failed, was ill-conditioned, or produced NaN/inf.
+# INDETERMINATE is NEVER a stability verdict. In particular it must not be read
+# as "decayed": before the fix, servo_lag.envelope_growth() mapped every failed
+# fit to -inf, which every downstream sign test then counted as stable.
+# --------------------------------------------------------------------------
+OK = "OK"
+INDETERMINATE = "INDETERMINATE"
+# Growth classes from growth_class(): only DECAYING may be counted as stable.
+GROWING, DECAYING, MARGINAL = "GROWING", "DECAYING", "MARGINAL"
+
+
+def _all_finite(*xs):
+    return all(np.isfinite(x) for x in xs)
+
 
 # ==========================================================================
 # Peak extraction (shared by every measurement below)
@@ -108,6 +125,29 @@ class EnvelopeFit:
     @property
     def ok(self):
         return self.reason == ""
+
+    @property
+    def status(self):
+        """OK only if the fit ran AND sigma, its standard error are finite."""
+        return OK if (self.ok and _all_finite(self.sigma, self.sigma_se)) else INDETERMINATE
+
+
+def growth_class(fit, nsig=3.0):
+    """Stability verdict from an EnvelopeFit, refusing to guess.
+
+    GROWING   -- status OK and sigma - nsig*se > 0
+    DECAYING  -- status OK and sigma + nsig*se < 0   (the ONLY 'stable' verdict)
+    MARGINAL  -- status OK but the sign of sigma is not resolved at nsig*se
+                 (a sustained oscillation lands here; it is not 'stable')
+    INDETERMINATE -- the fit failed / is non-finite. Never counted as stable.
+    """
+    if fit.status != OK:
+        return INDETERMINATE
+    if fit.sigma - nsig * fit.sigma_se > 0:
+        return GROWING
+    if fit.sigma + nsig * fit.sigma_se < 0:
+        return DECAYING
+    return MARGINAL
 
 
 def _lnfit(tp, ap):
@@ -196,6 +236,10 @@ class LogDec:
     def ok(self):
         return self.reason == ""
 
+    @property
+    def status(self):
+        return OK if (self.ok and _all_finite(self.zeta, self.delta)) else INDETERMINATE
+
 
 def log_decrement(t, y, t_lo=0.0, t_hi=None, sign=+1):
     """Damping ratio by log decrement over same-sign peaks.
@@ -257,6 +301,12 @@ class Freq:
     def ok(self):
         return self.reason == ""
 
+    @property
+    def status(self):
+        """OK only if the PEAK-SPACING period is finite (w_peak is the number
+        every caller reports). An FFT-only result is INDETERMINATE."""
+        return OK if (self.ok and np.isfinite(self.w_peak)) else INDETERMINATE
+
 
 def osc_frequency(t, y, t_lo=0.0, t_hi=None):
     """Oscillation frequency, two independent ways.
@@ -307,24 +357,44 @@ def osc_frequency(t, y, t_lo=0.0, t_hi=None):
 # ==========================================================================
 # Amplitude and harmonic content
 # ==========================================================================
+@dataclass
+class AmplitudeFit:
+    """Mean |refined extremum| about DC. Unpacks as (mean, std, n) so existing
+    `A, sd, n = peak_amplitude(...)` call sites keep working; .status says
+    whether the numbers mean anything."""
+    mean: float = np.nan
+    std: float = np.nan
+    n: int = 0
+    reason: str = ""
+
+    def __iter__(self):
+        return iter((self.mean, self.std, self.n))
+
+    @property
+    def status(self):
+        return OK if (self.reason == "" and self.n >= 2 and np.isfinite(self.mean)) \
+            else INDETERMINATE
+
+
 def peak_amplitude(t, y, t_lo=0.0, t_hi=None):
-    """(mean, std, n) of |refined extrema| about DC in the window.
+    """AmplitudeFit (mean, std, n) of |refined extrema| about DC in the window.
 
     Mean of |extrema| -- not max|y| -- so a single outlier cannot set the
     amplitude, and so a still-growing envelope shows up as a large std.
+    Fewer than 2 extrema => INDETERMINATE with NaN mean.
     """
     t = np.asarray(t, float)
     y = np.asarray(y, float)
     t_hi = float(t[-1]) if t_hi is None else float(t_hi)
     m = (t >= t_lo) & (t <= t_hi)
     if m.sum() < 8:
-        return np.nan, np.nan, 0
+        return AmplitudeFit(reason="window too short")
     dc = dc_offset(t[m], y[m])
     _, yp = refined_peaks(t[m], y[m] - dc)
-    if len(yp) == 0:
-        return np.nan, np.nan, 0
+    if len(yp) < 2:
+        return AmplitudeFit(n=int(len(yp)), reason=f"only {len(yp)} extrema (< 2)")
     a = np.abs(yp)
-    return float(a.mean()), float(a.std(ddof=1)) if len(a) > 1 else 0.0, int(len(a))
+    return AmplitudeFit(mean=float(a.mean()), std=float(a.std(ddof=1)), n=int(len(a)))
 
 
 def thd(t, y, w0, t_lo=0.0, t_hi=None, n_harm=9):

@@ -16,6 +16,18 @@ Sections map 1:1 onto the task list:
   s5  is it a limit cycle: traces, THD, both-sides, settling, solver step, Ki=0
   s6  pre-registered prediction table
 
+STATUS (Phase 0.3 validation, 2026-11-17): every nonlinear-orbit finding in
+this file (distinct attracting limit cycles, mode locking, amplitude laws) is
+PROVISIONAL. Flat amplitudes and near-integer periods do not establish
+full-state recurrence or attraction. In addition, sections 3-8 ran at plant
+steps (0.1-0.2 ms) where the convergence study shows the sim's own linear
+boundary is 118.1-120.0 rad/s instead of the exact 116.29, and small-signal
+growth at wn = 120-125 is 22-99 % low. Results here are therefore plant-step
+dependent. Only section 2 (linear onset, Richardson-extrapolated) was re-run
+under the validated tooling. The run() helper now returns CONTROLLER-INSTANT
+samples (the Phase 0.3 measurement convention); figures from sections 3-8 were
+produced before that change and are labelled historical in the figure register.
+
 Run:  python sim/limit_cycle.py            (everything, ~4 min)
       python sim/limit_cycle.py s2 s4      (selected sections)
 """
@@ -30,7 +42,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from pitch_1dof import Scenario, simulate, k
+from pitch_1dof import Scenario, simulate, k, controller_samples, GIMBAL_LIMIT_DEG
 from lc_tools import (envelope_fit, log_decrement, osc_frequency, peak_amplitude,
                       thd, bisect_onset, bisect_predicate, fit_through_origin,
                       fit_loglog, sampled_boundary)
@@ -41,7 +53,7 @@ OUT_DIR = REPO_ROOT / "out"
 
 TAU = 0.0106          # servo time constant, s  (1/(2*pi*15 Hz))
 ZETA = 0.7            # design damping ratio
-DMAX_DEG = 5.0        # nominal gimbal clamp, deg
+DMAX_DEG = GIMBAL_LIMIT_DEG   # nominal gimbal clamp, deg (single source: pitch_1dof)
 
 C_LAG = "#C96A28"
 C_NOLAG = "#3D71C9"
@@ -112,7 +124,22 @@ def run(wn, tau, dt, dt_ctrl, theta0_deg, t_end, dmax_deg=DMAX_DEG,
                    delta_servo0_deg=dsv0_deg, wn=wn, zeta=ZETA,
                    Ki=0.0, antiwindup="none", gimbal_limit_deg=dmax_deg,
                    tau_servo=tau, t_end=t_end, dt=dt, dt_ctrl=dt_ctrl)
-    return scn, simulate(scn)
+    return scn, sampled_view(simulate(scn))
+
+
+def sampled_view(h):
+    """The history re-expressed at CONTROLLER SAMPLE INSTANTS (the Phase 0.3
+    measurement convention): t = k*Tc, states at t_k (k = 0 is the IC), commands
+    computed at t_k. Every fit in this file then reads the same samples the
+    controller and the exact sampled model see."""
+    out = dict(meta=h["meta"], x0=h["x0"])
+    for key in ("delta_cmd", "delta_clamped", "clamp_active"):
+        t_c, out[key] = controller_samples(h, key)
+    K = len(t_c)            # instants with BOTH a state and the command computed from it
+    out["t"] = t_c
+    for key in ("theta", "omega", "delta_servo", "delta_act", "i_term"):
+        out[key] = controller_samples(h, key)[1][:K]
+    return out
 
 
 def measure(scn, h, t_lo, t_hi=None):
@@ -125,7 +152,7 @@ def measure(scn, h, t_lo, t_hi=None):
     fq = osc_frequency(t, th, t_lo, t_hi)
     A, A_sd, A_n = peak_amplitude(t, th, t_lo, t_hi)
     Ad, _, _ = peak_amplitude(t, h["delta_cmd"], t_lo, t_hi)
-    clipped = np.abs(h["delta_cmd"]) > lim + 1e-12
+    clipped = h["clamp_active"]                         # exact logged flag
     return dict(sigma=env.sigma, sigma_se=env.sigma_se, r2=env.r2,
                 n_peaks=env.n_peaks, reason=env.reason,
                 w=fq.w_peak, w_std=fq.w_peak_std, w_fft=fq.w_fft,
@@ -201,6 +228,7 @@ LIN_TH0_DEG = 1e-5
 DT_BASE = 1.0 / 38400.0
 # Four control rates spanning 64x, plus a near-continuous arm at dt_ctrl =
 # 104.2 us <= tau/50 = 212 us.
+DT_NOM = 0.001 / 32           # divides the nominal 1 ms controller period exactly
 DT_CTRLS = [1 / 150.0, 1 / 300.0, 1 / 600.0, 1 / 1200.0, 1 / 9600.0]
 T_END_LIN = 6.0               # ~124 cycles at 20 Hz
 T_SKIP_LIN = 0.3              # >= 28 servo time constants; kills the fast mode
@@ -214,7 +242,7 @@ def _lin_run(wn, tau, dt, dt_ctrl, theta0_deg=LIN_TH0_DEG, t_end=T_END_LIN,
     """
     scn, h = run(wn, tau, dt, dt_ctrl, theta0_deg, t_end)
     lim = np.deg2rad(scn.gimbal_limit_deg)
-    hit = np.flatnonzero(np.abs(h["delta_cmd"]) > lim)
+    hit = np.flatnonzero(h["clamp_active"])
     t_hi = None
     if len(hit):
         t_first = h["t"][hit[0]]
@@ -247,7 +275,7 @@ def _unstable_lin(wn, tau, dt, dt_ctrl, theta0_deg=LIN_TH0_DEG, t_end=T_END_LIN,
     """
     scn, h = run(wn, tau, dt, dt_ctrl, theta0_deg, t_end)
     lim = np.deg2rad(scn.gimbal_limit_deg)
-    hit = np.flatnonzero(np.abs(h["delta_cmd"]) > lim)
+    hit = np.flatnonzero(h["clamp_active"])
     t_hi = None
     if len(hit):
         t_first = h["t"][hit[0]]
@@ -367,8 +395,8 @@ def s2():
             scn = Scenario(name="z", theta0_deg=th0, wn=wn, zeta=z, Ki=0.0,
                            antiwindup="none", gimbal_limit_deg=DMAX_DEG,
                            tau_servo=0.0, t_end=te, dt=dtc / 128.0, dt_ctrl=dtc)
-            h = simulate(scn)
-            if np.abs(h["delta_cmd"]).max() > np.deg2rad(DMAX_DEG):
+            h = sampled_view(simulate(scn))
+            if h["clamp_active"].any():
                 return True
             e = envelope_fit(h["t"], h["theta"], 0.1 * te)
             if np.isfinite(e.sigma):
@@ -385,7 +413,10 @@ def s2():
     # --- the nominal configuration used by sections 3-5 --------------------
     print("\n  NOMINAL CONFIGURATION (dt_ctrl = 1 ms, the rate the original sweep ran at):")
     ex_nom, wex_nom = sampled_boundary(ZETA, 0.001, TAU, k)
-    w1, w2, wx = _onset_richardson(TAU, 0.001, DT_BASE, (60.0, 170.0))
+    # dt must divide the 1 ms period exactly. Before the Phase 0.3 validation
+    # this used DT_BASE = 1/38400 s (ratio 38.4), which simulate() silently
+    # snapped to 38 steps, i.e. a 0.98958 ms controller labelled "1 ms".
+    w1, w2, wx = _onset_richardson(TAU, 0.001, DT_NOM, (60.0, 170.0))
     print(f"    measured onset wn = {wx:.3f} rad/s (dt {w1:.3f} / dt2 {w2:.3f}), "
           f"exact = {ex_nom:.3f}, err {100*(wx-ex_nom)/ex_nom:+.3f} %")
     print(f"    boundary oscillation frequency (exact) = {wex_nom:.3f} rad/s")
@@ -397,7 +428,7 @@ def s2():
     # --- the headline control comparison at wn = 132 -----------------------
     print("\n  CONTROL at wn = 132 (byte-identical apart from tau):")
     for tau in (0.0, TAU):
-        mm, t_hi, bad = _lin_run(132.0, tau, DT_BASE, 0.001)
+        mm, t_hi, bad = _lin_run(132.0, tau, DT_NOM, 0.001)
         verdict = "GROWS" if (bad or mm["sigma"] > 0) else "decays"
         if bad:
             print(f"    tau = {tau*1e3:5.2f} ms: reached the clamp at t = {t_hi:.3f} s "
@@ -443,7 +474,39 @@ def s2():
     RESULTS["s2"] = dict(lag=rows, nolag=rows0, zeta_disc=zrows, max_sat=max_sat,
                          err_lag_pct=err, err_nolag_pct=err0, fits=fits)
     _plot_s2(rows, rows0, fits)
+    _export_tracked("onset-vs-control-period.json", dict(
+        command="python sim/limit_cycle.py s2",
+        config=dict(tau=TAU, zeta=ZETA, theta0_deg=LIN_TH0_DEG, t_end=T_END_LIN,
+                    fit_from=T_SKIP_LIN, dt_ctrls=DT_CTRLS, plant_dt_lag_arm=[DT_BASE, DT_BASE / 2],
+                    plant_dt_nominal=[DT_NOM, DT_NOM / 2], sampling="controller instants",
+                    clamp_check="exact clamp flag; fit window ends before first clamp tick"),
+        results=dict(RESULTS["s2"], onset_nominal=RESULTS.get("onset_nominal"))))
     print()
+
+
+def _export_tracked(name, payload):
+    """Write a TRACKED result file (config + results + source revision) to
+    TVC_Rocket_Notes/results/phase-0.3/. out/limit_cycle.json stays a scratch cache."""
+    import subprocess
+    try:
+        rev = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, text=True).strip()
+        dirty = bool(subprocess.check_output(["git", "status", "--porcelain", "--", "sim"],
+                                             cwd=REPO_ROOT, text=True).strip())
+    except Exception:
+        rev, dirty = "unknown", None
+    path = REPO_ROOT / "TVC_Rocket_Notes" / "results" / "phase-0.3" / name
+    path.parent.mkdir(parents=True, exist_ok=True)
+    body = dict(source_revision=rev, sim_dir_modified_vs_revision=dirty, **payload)
+    path.write_text(json.dumps(body, indent=1, default=_jsonable) + chr(10), encoding="utf-8")
+    print(f"  saved {path}")
+
+
+def _jsonable(o):
+    if isinstance(o, np.generic):
+        return o.item()
+    if isinstance(o, np.ndarray):
+        return o.tolist()
+    return str(o)
 
 
 def _plot_s2(rows, rows0, fits):
@@ -528,8 +591,10 @@ def _theta0_sweep(wn, label):
         print(f"  {th0:13.5f} {mm['sigma']:+12.5f} {mm['r2']:9.5f} {mm['n_peaks']:6d} "
               f"{mm['clip_frac']:10.4f} {mm['peak_cmd_over_lim']:10.3f} {mm['w']:10.3f} "
               f"{np.rad2deg(A_end):12.5f}")
-    n_pos = sum(1 for r in rows if r["sigma"] > 0)
-    print(f"    runs with sigma > 0 (growing): {n_pos} / {len(rows)}")
+    n_pos = sum(1 for r in rows if np.isfinite(r["sigma"]) and r["sigma"] > 0)
+    n_nan = sum(1 for r in rows if not np.isfinite(r["sigma"]))
+    print(f"    runs with sigma > 0 (growing): {n_pos} / {len(rows)};  "
+          f"INDETERMINATE (failed fit, NOT counted as decaying): {n_nan}")
     sat = [r["theta0"] for r in rows if r["peak_cmd_over_lim"] > 1.0]
     if sat:
         print(f"    clamp first engages at theta0 = {min(sat):.4g} deg")
@@ -574,7 +639,10 @@ def s3():
             out.append(dict(wn=float(wn), sigma=mm["sigma"], A_deg=np.rad2deg(mm["A"]),
                             w=mm["w"], theta_end=state["theta0_deg"]))
         hyst[direction] = out
-        grow = [o["wn"] for o in out if o["sigma"] > 0]
+        grow = [o["wn"] for o in out if np.isfinite(o["sigma"]) and o["sigma"] > 0]
+        indet = [o["wn"] for o in out if not np.isfinite(o["sigma"])]
+        if indet:
+            print(f"    {direction}: INDETERMINATE fits at wn = {indet} (not counted either way)")
         edge = min(grow) if grow else np.nan
         hyst[direction + "_edge"] = float(edge)
         print(f"    {direction:5s}: lowest wn with sigma > 0 = {edge:.1f}"
@@ -657,7 +725,7 @@ def _amp_row(wn, dmax_deg, theta0_deg=1.0, dt=S4_DT, t_end=S4_TEND):
     Ad, _, _ = peak_amplitude(t, h["delta_cmd"], *S4_W2)
     lim = np.deg2rad(dmax_deg)
     m = (t >= S4_W2[0]) & (t <= S4_W2[1])
-    clip = float((np.abs(h["delta_cmd"][m]) > lim).mean())
+    clip = float(h["clamp_active"][m].mean())
     w = fq.w_peak
     growth = A2 / A1 if A1 > 0 else np.nan
     settled = bool(np.isfinite(growth) and abs(growth - 1.0) < 0.02)
@@ -981,7 +1049,11 @@ def s5():
     print("      onset is re-measured in the sim, then wn/onset is scanned upward;")
     print("      'settled' means A over the last quarter of the run matches the")
     print("      preceding quarter to within 2 %.")
-    dtb = 0.0002
+    # 50 us divides 1, 0.5, 0.25 and 0.1 ms exactly. The historical 0.2 ms did
+    # not: simulate() silently snapped those arms to 0.4 / 0.2 / 0.2 ms while they
+    # were labelled 0.5 / 0.25 / 0.1 ms (found in the Phase 0.3 validation; the
+    # saved band-width table from this loop is therefore mislabelled).
+    dtb = 0.00005
     print(f"      {'dt_ctrl (ms)':>13s} {'onset':>9s} {'band top':>9s} "
           f"{'top/onset':>10s} {'A at top (deg)':>15s} {'multi-A?':>9s}")
     band_rows = []

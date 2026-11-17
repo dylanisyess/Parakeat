@@ -24,7 +24,7 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import ListedColormap
 from matplotlib.patches import Patch
 
-from pitch_1dof import Scenario, simulate, k
+from pitch_1dof import Scenario, simulate, k, controller_samples, GIMBAL_LIMIT_DEG
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 # Curated figures live here. The old repo-root figures/ folder is retired and
@@ -40,7 +40,7 @@ OMEGA0_DEG = np.arange(-150.0, 150.0 + 0.5, 5.0)  # -150..150 step 5  (61)
 BASE = Scenario(
     name="envelope point",
     Ki=0.3, antiwindup="conditional",
-    bias_torque=0.0, gimbal_limit_deg=5.0,
+    bias_torque=0.0, gimbal_limit_deg=GIMBAL_LIMIT_DEG,
     tau_servo=0.0,          # Phase 0.2 envelope = NO servo lag (reference)
     t_end=3.0, dt=0.001,
 )
@@ -52,16 +52,26 @@ DEPART_LIMIT_DEG = 45.0   # instant fail if ever exceeded
 BURN_WINDOW_S = 2.5       # recovery must be achieved by this time
 
 
-def classify(hist, dt):
-    """Return True (RECOVERED) / False (FAILED) per the three criteria."""
-    th = np.abs(np.rad2deg(hist["theta"]))
-    if th.max() > DEPART_LIMIT_DEG:
+def classify(hist, dt=None):
+    """Return True (RECOVERED) / False (FAILED) per the three criteria.
+
+    Target-relative (e = theta - theta_ref; every envelope run commands 0) and
+    read at CONTROLLER SAMPLE INSTANTS (pitch_1dof.controller_samples), initial
+    state included. `dt` is accepted for backward compatibility and unused: the
+    hold window is counted in controller ticks. (Historical envelope runs used
+    dt = dt_ctrl = 1 ms, where substeps and controller instants coincide; the
+    old "+ dt" compensated a timestamp bug that is now fixed at the source.)
+    """
+    t_k, th = controller_samples(hist, "theta")
+    Tc = hist["meta"]["dt_ctrl"]
+    e = np.abs(np.rad2deg(th - hist["meta"]["theta_ref"]))
+    if e.max() > DEPART_LIMIT_DEG:
         return False
-    hold_n = int(HOLD_WINDOW_S / dt)
-    if not np.all(th[-hold_n:] < SETTLE_BAND_DEG):
+    hold_n = int(round(HOLD_WINDOW_S / Tc))
+    if not np.all(e[-hold_n:] < SETTLE_BAND_DEG):
         return False
-    outside = np.where(th >= SETTLE_BAND_DEG)[0]
-    t_recover = hist["t"][outside[-1]] + dt if len(outside) else 0.0
+    outside = np.where(e >= SETTLE_BAND_DEG)[0]
+    t_recover = t_k[outside[-1]] if len(outside) else 0.0
     return t_recover <= BURN_WINDOW_S
 
 
@@ -96,7 +106,7 @@ def plot_envelope(recovered, path):
     # at 5 deg, max angular accel is alpha_max = k*sin(5 deg). Bang-bang stopping
     # from (theta0, omega0>0) needs omega0^2/(2*alpha_max) deg of travel; the
     # 45-deg departure limit is breached when theta0 + that distance > 45.
-    alpha_max = np.rad2deg(k * np.sin(np.deg2rad(5.0)))   # deg/s^2, ~689
+    alpha_max = np.rad2deg(k * np.sin(np.deg2rad(BASE.gimbal_limit_deg)))   # deg/s^2, ~689
     th_line = np.linspace(0, 45, 200)
     ax.plot(th_line, np.sqrt(2 * alpha_max * (45.0 - th_line)), "k--", lw=1.3,
             label=None, zorder=4)

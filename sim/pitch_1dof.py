@@ -66,8 +66,29 @@ L = 0.3        # moment arm: CG -> gimbal pivot, m
 T = 15.0       # thrust, N (constant for now; ~Estes F15 average)
 
 k = T * L / I  # control effectiveness: rad/s^2 of ang. accel per rad of gimbal
-print(f"Inertia I = {I:.4f} kg*m^2")
-print(f"Control effectiveness k = T*L/I = {k:.1f} (rad/s^2)/rad\n")
+if __name__ == "__main__":
+    print(f"Inertia I = {I:.4f} kg*m^2")
+    print(f"Control effectiveness k = T*L/I = {k:.1f} (rad/s^2)/rad\n")
+
+# ---------------- Actuator limits: the ONE source of truth ----------------
+# Every clamp / rail test in the repo derives from these two numbers (Phase 0.3
+# validation removed the duplicated 5.0 / 1e-9 / 1e-12 / 5.0-1e-6 literals).
+#   GIMBAL_LIMIT_DEG -- firmware output limit (and mechanical stop), +/- deg.
+#   RAIL_FRACTION    -- "near rail" means |delta_act| >= RAIL_FRACTION * limit.
+#                       Under clamp_then_lag the servo approaches the rail
+#                       asymptotically, so an exact == test would read ~0.
+# Firmware-clamp activity is NOT re-derived from a threshold: simulate() logs the
+# exact flag the anti-windup uses (delta_raw != clip(delta_raw)) as
+# hist["clamp_active"]. Use clamp_mask() / clamp_tick_count() to read it.
+GIMBAL_LIMIT_DEG = 5.0
+RAIL_FRACTION = 0.99
+
+# Production plant step for Phase 0.3 analysis runs, chosen by the convergence
+# study (sim/phase03_convergence.py, results/phase-0.3/convergence.json):
+# dt = 1 ms / 32. It divides the 1 ms and 0.5 ms controller periods exactly.
+# The Scenario default dt below is left at the Phase 0.2 value (1 ms) so 0.2
+# regressions are untouched; Phase 0.3 code passes PRODUCTION_DT explicitly.
+PRODUCTION_DT = 0.001 / 32
 
 
 def gains_from_pole_placement(wn, zeta):
@@ -108,7 +129,7 @@ class Scenario:
     zeta: float = 0.7               # design damping ratio
     Ki: float = 0.0                 # integral gain (0 => pure PD)
     bias_torque: float = 0.0        # constant disturbance torque, N*m
-    gimbal_limit_deg: float = 5.0   # hard actuator limit, +/- deg
+    gimbal_limit_deg: float = GIMBAL_LIMIT_DEG   # hard actuator limit, +/- deg
     # Servo time constant, s. 0.0106 s = 1/(2*pi*15 Hz): a hobby servo's small-
     # signal bandwidth. tau_servo=0 bypasses the lag entirely and reproduces the
     # Phase 0.2 behavior bit-for-bit (the 0.2 scenario library pins it to 0).
@@ -139,6 +160,21 @@ def simulate(scn: Scenario):
     Returns a dict of history arrays so plotting/diagnostics stay decoupled
     from the loop. Integrator: semi-implicit Euler (advance omega, then theta).
 
+    LOGGING / TIMESTAMP CONVENTION (Phase 0.3 validation fix; dynamics unchanged)
+    Step i advances the state from t_i = i*dt to t_{i+1} = (i+1)*dt.
+      * State arrays (theta, omega, delta_servo, delta_act, i_term) hold the
+        POST-step value and are stamped hist["t"][i] = t_{i+1}.  (Before the fix
+        they were stamped t_i -- one dt early.)
+      * Command arrays (delta_cmd, delta_clamped, clamp_active) hold the value
+        that is HELD over [t_i, t_{i+1}) and are stamped hist["t_cmd"][i] = t_i.
+      * The initial state at t = 0 is in hist["x0"] (it is not in the arrays).
+      * hist["ctrl_tick"][i] is True on the steps where the controller ran
+        (t_i is a controller sample instant); hist["meta"] records dt, the
+        effective controller period and decimation actually used.
+    Metrics and fits (metrics(), recoverable_envelope.classify, lc_tools fits
+    in the Phase 0.3 analyses) are read at CONTROLLER SAMPLE INSTANTS via
+    controller_samples(), initial state included.
+
     Integral convention (Phase 0.2): we accumulate the integral *term already
     multiplied by Ki* (units: rad of gimbal), not the bare integral of error.
     This is algebraically identical to the old `Ki * (sum e*dt)` when Ki is
@@ -153,8 +189,16 @@ def simulate(scn: Scenario):
     # and hold its output (zero-order hold) in between. decim=1 (dt_ctrl<=dt) is
     # the Phase 0.2 behavior: controller every plant step.
     dt_ctrl = scn.dt_ctrl if scn.dt_ctrl > 0.0 else dt
-    decim = max(1, int(round(dt_ctrl / dt)))
-    dt_ctrl = decim * dt                 # snap to an integer multiple of dt
+    ratio = dt_ctrl / dt
+    decim = max(1, int(round(ratio)))
+    # Controller updates must land exactly on plant-substep boundaries. Before
+    # the validation fix a non-integer ratio was silently snapped, so the
+    # controller period actually simulated could differ from the one requested.
+    if abs(ratio - decim) > 1e-9 * max(1.0, ratio):
+        raise ValueError(
+            f"dt_ctrl={dt_ctrl!r} s is not an integer multiple of dt={dt!r} s "
+            f"(ratio {ratio!r}); choose dt = dt_ctrl / N.")
+    dt_ctrl = decim * dt                 # == requested period to ~1e-9 relative
 
     # Accuracy guard (Phase 0.3): the plant integrator and loop phase need the
     # step small vs the servo pole. Enforce dt_plant <= tau/10 and expose margin.
@@ -163,10 +207,20 @@ def simulate(scn: Scenario):
             f"dt_plant={dt*1e3:.3f} ms violates dt<=tau/10={scn.tau_servo*1e2:.3f} ms "
             f"(tau={scn.tau_servo*1e3:.3f} ms). Reduce dt.")
 
-    n = int(scn.t_end / dt)
+    # Step count. int() alone truncated float ratios like 115199.99999999999
+    # (t_end=3 s, dt=1/38400 s) and silently dropped the last step.
+    n_float = scn.t_end / dt
+    n = int(round(n_float)) if abs(n_float - round(n_float)) < 1e-9 * max(1.0, n_float) \
+        else int(n_float)
     hist = {key: np.zeros(n) for key in
-            ("t", "theta", "omega", "delta_cmd", "delta_clamped",
+            ("t", "t_cmd", "theta", "omega", "delta_cmd", "delta_clamped",
              "delta_servo", "delta_act", "i_term")}
+    hist["clamp_active"] = np.zeros(n, dtype=bool)
+    hist["ctrl_tick"] = np.zeros(n, dtype=bool)
+    hist["x0"] = dict(theta=np.deg2rad(scn.theta0_deg), omega=np.deg2rad(scn.omega0_deg),
+                      delta_servo=np.deg2rad(scn.delta_servo0_deg), i_term=0.0)
+    hist["meta"] = dict(dt=dt, dt_ctrl=dt_ctrl, decim=decim, n_steps=n,
+                        t_end=n * dt, theta_ref=np.deg2rad(scn.theta_cmd_deg), limit=lim)
 
     theta = np.deg2rad(scn.theta0_deg)
     omega = np.deg2rad(scn.omega0_deg)
@@ -240,11 +294,14 @@ def simulate(scn: Scenario):
         omega += alpha * dt
         theta += omega * dt
 
-        hist["t"][i] = i * dt
+        hist["t"][i] = (i + 1) * dt               # time of the POST-step state
+        hist["t_cmd"][i] = i * dt                 # start of this command's hold
         hist["theta"][i] = theta
         hist["omega"][i] = omega
         hist["delta_cmd"][i] = delta_raw          # raw controller output (pre-clamp)
         hist["delta_clamped"][i] = delta_clamped
+        hist["clamp_active"][i] = saturated       # exact firmware-clamp flag (held)
+        hist["ctrl_tick"][i] = (i % decim == 0)
         hist["delta_servo"][i] = delta_servo
         hist["delta_act"][i] = delta_act
         hist["i_term"][i] = i_term
@@ -252,47 +309,162 @@ def simulate(scn: Scenario):
     return hist
 
 
-def metrics(scn: Scenario, h):
+def clamp_mask(h):
+    """Per-plant-step firmware-clamp flag, exactly as the anti-windup saw it."""
+    return h["clamp_active"]
+
+
+def clamp_tick_count(h):
+    """Number of CONTROLLER TICKS on which the firmware clamp was active.
+    A 'linear' (unclipped) run is one where this is exactly 0."""
+    return int(np.count_nonzero(h["clamp_active"] & h["ctrl_tick"]))
+
+
+def rail_mask(scn: Scenario, h):
+    """|delta_act| >= RAIL_FRACTION * limit, per plant step (end-of-step value)."""
+    return np.abs(h["delta_act"]) >= RAIL_FRACTION * np.deg2rad(scn.gimbal_limit_deg)
+
+
+def state_series(h, key="theta"):
+    """(t, x) at every PLANT SUBSTEP, initial state prepended at t = 0.
+    For plotting. Metrics and fits use controller_samples() instead."""
+    x0 = h["x0"][key] if key in h["x0"] else h[key][0]
+    return (np.concatenate([[0.0], h["t"]]), np.concatenate([[x0], h[key]]))
+
+
+def controller_samples(h, key="theta"):
+    """(t_k, x_k) at the CONTROLLER SAMPLE INSTANTS t_k = k*Tc, k = 0, 1, ...
+
+    THE Phase 0.3 measurement convention: every metric and every fit is read
+    here. These are the instants at which the controller measures the state,
+    i.e. what flight software would log, and the instants at which the exact
+    sampled-data prediction x_{k+1} = Phi x_k is defined, so sim and analysis
+    are compared sample for sample. (Fitting the oversampled substep stream
+    instead was shown to be ill-conditioned for Prony -- condition number
+    ~4e11 at dt = Tc/32 -- and to converge to the wrong damping.)
+    State keys: the k = 0 sample is the initial state, sample k >= 1 is the
+    post-step state of the step that ends at t_k. Command keys (delta_cmd,
+    delta_clamped, clamp_active): the command computed AT t_k, held until t_{k+1}.
+    """
+    N = h["meta"]["decim"]
+    Tc = h["meta"]["dt_ctrl"]
+    if key in ("delta_cmd", "delta_clamped", "clamp_active"):
+        x = h[key][::N]
+        return np.arange(len(x)) * Tc, x
+    post = h[key][N - 1::N]
+    if key in h["x0"]:
+        x0 = h["x0"][key]
+    elif key == "delta_act":
+        x0 = np.clip(h["x0"]["delta_servo"], -h["meta"]["limit"], h["meta"]["limit"])
+    else:
+        raise KeyError(f"no initial value recorded for {key!r}")
+    x = np.concatenate([[x0], post])
+    return np.arange(len(x)) * Tc, x
+
+
+METRIC_CONVENTION = (
+    "Metrics and fits are read at CONTROLLER SAMPLE INSTANTS t_k = k*Tc (initial "
+    "state included at k = 0); durations are tick counts x Tc. Error e = theta - "
+    "theta_ref. Overshoot is the largest excursion of e past zero in the direction "
+    "opposite to e0 = e(t_event), in degrees and as a fraction of |e0| (= step size "
+    "for a step from rest at the old target; = initial offset for a zero-target IC "
+    "run). Settling is the last exit from the band |e| <= band (linearly "
+    "interpolated between samples), measured from t_event; None if |e| is outside "
+    "the band at the final sample.")
+
+
+def metrics(scn: Scenario, h, band_deg=0.5, band_rel=None, t_event=0.0):
     """Scalar diagnostics for one run. Shared by summarize() and the sweeps.
 
-    'overshoot' = worst excursion to the OPPOSITE side of the target from where
-    we started. For a positive theta0 recovering to 0 that is the most-negative
-    theta reached -- this, not peak|theta| (which is just the initial condition),
-    is what reveals integrator windup and lost damping.
+    Everything is TARGET-RELATIVE: e(t) = theta(t) - theta_ref, theta_ref =
+    scn.theta_cmd_deg. (Before the Phase 0.3 validation fix both overshoot and
+    settling were measured relative to theta = 0, which is wrong for any
+    nonzero target.) See METRIC_CONVENTION for the timestamp convention.
+
+    Two kinds of run share one definition:
+      * step response  -- start at rest at 0, theta_ref != 0: e0 = -step, so
+        |e0| is the STEP SIZE;
+      * zero-target IC / disturbance run -- theta_ref = 0, theta0 != 0: |e0| is
+        the INITIAL OFFSET.
+    overshoot_deg  = max(0, max_t[-sign(e0) * e(t)])   (0 if e never crosses 0)
+    overshoot_frac = overshoot_deg / |e0|              (None if e0 == 0)
+    Settling band: |e| <= band_deg, or band_rel*|e0| if band_rel is given.
+    t_settle is measured from t_event (all current scenarios apply their IC,
+    command and bias at t = 0, so t_event = 0; it is a parameter so a later
+    mid-run step/disturbance cannot silently be timed from t = 0).
+    t_settle is None (and settled False) when |e| is outside the band at the
+    final sample: "not settled within the run", never a fabricated time.
 
     Two distinct saturation measures (they differ once the servo lags):
       clip_time -- seconds the CONTROLLER asked for more than the limit (the
-                   firmware clamp was active). This drives windup and is what the
-                   anti-windup logic keys off.
-      rail_time -- seconds the AIRFRAME actually felt the gimbal at the stop
-                   (|delta_act| >= limit). With clamp_then_lag the servo reaches
-                   the rail LATE and leaves it late, so rail_time < clip_time.
+                   firmware clamp was active, read from the exact logged flag).
+                   This drives windup and is what the anti-windup keys off.
+      rail_time -- seconds the AIRFRAME felt the gimbal near the stop
+                   (|delta_act| >= RAIL_FRACTION * limit). With clamp_then_lag the
+                   servo reaches the rail LATE and leaves it late.
     """
-    lim = scn.gimbal_limit_deg
-    cmd_deg = np.rad2deg(h["delta_cmd"])       # raw controller output
-    act_deg = np.rad2deg(h["delta_act"])       # delivered to airframe
-    theta_deg = np.rad2deg(h["theta"])
-    clipped = np.abs(cmd_deg) > lim + 1e-9
-    # "at the rail" = within 1% of the stop. A strict == would read ~0 under
-    # clamp_then_lag, where the servo asymptotes toward the rail without crossing.
-    railed = np.abs(act_deg) >= 0.99 * lim
+    Tc = h["meta"]["dt_ctrl"]
+    t_k, th = controller_samples(h, "theta")
+    _, cmd = controller_samples(h, "delta_cmd")
+    _, clipped = controller_samples(h, "clamp_active")
+    _, act = controller_samples(h, "delta_act")
+    railed = np.abs(act) >= RAIL_FRACTION * np.deg2rad(scn.gimbal_limit_deg)
 
-    start_sign = np.sign(scn.theta0_deg) or 1.0
-    overshoot = -start_sign * (start_sign * theta_deg).min()   # signed, opposite side
-    settle_idx = np.where(np.abs(theta_deg) > 0.5)[0]
-    t_settle = h["t"][settle_idx[-1]] if len(settle_idx) else 0.0
-    # "Settled" = actually inside the band at the end, not just ran out of time.
-    settled = len(settle_idx) == 0 or settle_idx[-1] < len(theta_deg) - 1
+    th_deg = np.rad2deg(th)
+    e = th_deg - scn.theta_cmd_deg
+    out = error_metrics(t_k, e, band_deg=band_deg, band_rel=band_rel, t_event=t_event)
+    out.update({
+        "peak_cmd": float(np.rad2deg(np.abs(cmd).max())),
+        "peak_theta": float(np.abs(th_deg).max()),      # |theta| incl. initial state
+        "clip_frac": float(clipped.mean()),             # fraction of controller ticks
+        "clip_ticks": int(clipped.sum()),
+        "t_first_clip": float(t_k[np.argmax(clipped)]) if clipped.any() else None,
+        "clip_time": float(clipped.sum() * Tc),
+        "rail_time": float(railed.sum() * Tc),          # ticks at which servo was near rail
+        "Tc": Tc,
+        "dt": h["meta"]["dt"],
+    })
+    return out
 
+
+def error_metrics(t, e, band_deg=0.5, band_rel=None, t_event=0.0):
+    """Overshoot / settling of an error trace e(t) (any unit, consistently).
+
+    The single implementation behind metrics(); also applied to the EXACT
+    sampled-data trajectory in phase03_convergence.py so the simulator and the
+    analytic prediction are scored by literally the same code. Definitions are
+    in metrics() and METRIC_CONVENTION.
+    """
+    t = np.asarray(t, float)
+    e = np.asarray(e, float)
+    after = t >= t_event - 1e-12
+    e_a, t_a = e[after], t[after]
+    e0 = float(e_a[0])
+    if e0 != 0.0:
+        s = np.sign(e0)
+        overshoot = max(0.0, float((-s * e_a).max()))
+        overshoot_frac = overshoot / abs(e0)
+    else:                                       # pure rate/bias disturbance
+        overshoot, overshoot_frac = None, None
+
+    band = band_deg if band_rel is None else band_rel * abs(e0)
+    ae = np.abs(e_a)
+    out_idx = np.flatnonzero(ae > band)
+    if len(out_idx) == 0:
+        t_settle, settled = 0.0, True
+    elif out_idx[-1] == len(ae) - 1:
+        t_settle, settled = None, False         # outside the band at the end
+    else:
+        j = out_idx[-1]                         # last outside; j+1 is inside
+        frac = (ae[j] - band) / (ae[j] - ae[j + 1])
+        t_settle, settled = float(t_a[j] + frac * (t_a[j + 1] - t_a[j]) - t_event), True
     return {
-        "peak_cmd": np.abs(cmd_deg).max(),
-        "peak_theta": np.abs(theta_deg).max(),
-        "clip_frac": clipped.mean(),
-        "t_first_clip": h["t"][np.argmax(clipped)] if clipped.any() else None,
-        "clip_time": clipped.sum() * scn.dt,
-        "rail_time": railed.sum() * scn.dt,
-        "overshoot": overshoot,
-        "t_settle": t_settle,
+        "e0": e0,
+        "peak_err": float(np.abs(e).max()),             # |theta - theta_ref|
+        "overshoot": overshoot,                         # past target, >= 0
+        "overshoot_frac": overshoot_frac,               # / |e0|
+        "settle_band_deg": float(band),
+        "t_settle": t_settle,                           # s after t_event, or None
         "settled": settled,
     }
 
@@ -307,8 +479,10 @@ def summarize(scn: Scenario, h):
         clip_str = "no clipping"
     print(f"  [{scn.name}]")
     print(f"     peak cmd = {m['peak_cmd']:5.2f} deg | {clip_str}")
-    print(f"     overshoot past target = {m['overshoot']:+.2f} deg | "
-          f"settled (|theta|<0.5) by {m['t_settle']:.2f}s")
+    ov = "n/a" if m["overshoot"] is None else f"{m['overshoot']:.2f} deg"
+    st = (f"settled (|e|<{m['settle_band_deg']:.2g}) at {m['t_settle']:.3f}s"
+          if m["settled"] else "NOT settled within the run")
+    print(f"     overshoot past target = {ov} | {st}")
     if scn.tau_servo > 0.0:
         print(f"     firmware clamp active {m['clip_time']*1e3:.0f} ms | "
               f"gimbal at rail {m['rail_time']*1e3:.0f} ms")
@@ -383,8 +557,9 @@ def plot_saturation(scns, hists, path):
     ax1.grid(alpha=0.3)
 
     ax2.axhline(0, color="k", lw=0.6, alpha=0.5)
-    _mark_limit(ax2, 5.0)
-    ax2.text(ax2.get_xlim()[1]*0.55, 5.3, "+/-5 deg gimbal limit (enforced)",
+    lim = scns[0].gimbal_limit_deg
+    _mark_limit(ax2, lim)
+    ax2.text(ax2.get_xlim()[1]*0.55, lim + 0.3, f"+/-{lim:g} deg gimbal limit (enforced)",
              color="r", fontsize=8)
     ax2.set_ylabel("Gimbal  delta  (deg)")
     ax2.set_xlabel("Time (s)")
@@ -411,7 +586,7 @@ def plot_windup(scns, hists, path, title):
     ax1.grid(alpha=0.3)
 
     ax2.axhline(0, color="k", lw=0.6, alpha=0.5)
-    _mark_limit(ax2, 5.0)
+    _mark_limit(ax2, scns[0].gimbal_limit_deg)
     ax2.set_ylabel("Gimbal  delta  (deg)\ncmd dashed / act solid")
     ax2.grid(alpha=0.3)
 
