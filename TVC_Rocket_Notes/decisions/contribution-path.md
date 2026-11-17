@@ -15,3 +15,13 @@
 
 ## Reminder to self
 The public-facing docs belong in the **GitHub repo**, not buried in this vault. This vault = private draft/thinking. Repo = the actual contribution.
+
+## Clarification from Dylan — 2026-09-25: derived gains are a core feature
+
+Parakeat is intended to give users **gains derived from their vehicle model and desired response**, rather than leave them to guess controller gains. The contribution includes the understandable path from physical parameters to controller settings, with simulation checks against actuator and timing constraints.
+
+The current simulator already derives Kp and Kd from `k = T*L/I`, desired natural frequency, and damping ratio. Ki is still a supplied parameter; the complete user-facing, constrained gain-design workflow remains a goal. Derived gains depend on model accuracy and feasible response targets, so validation and measurement remain part of the workflow.
+
+Comparison checked on 2026-09-25: [TVC-Rocket-Flight-Code's Rocket.h](https://github.com/tomkuttler/TVC-Rocket-Flight-Code/blob/main/TVC-Flight-Code/Rocket.h) supplies fixed PID values (0.6, 0.05, 0.125) and states they were tuned in Simulink and verified with AeroVECTOR. Its published PID implementation accepts supplied gains. The inspected repository does not expose an equivalent vehicle-parameter-to-gain derivation workflow. This does not establish that its author guessed the gains or that no other project offers model-based gain design.
+
+The comparison narrows the 2026-09-25 review: existing open flight code does not by itself duplicate Parakeat's intended gain-design and teaching contribution. Pole placement itself is established mathematics; the intended value is making it accessible, reproducible, and validated for the user's model.

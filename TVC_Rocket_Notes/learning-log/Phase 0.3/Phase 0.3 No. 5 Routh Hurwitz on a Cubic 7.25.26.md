@@ -1,4 +1,3 @@
-
 Routh Hurtwiz is a way to determine whether any poles are unstable without explicitly solving for every pole.
 
 Our closed loop characteristic equation is 
@@ -15,7 +14,7 @@ The rule for a cubic a_3s^3+a_2s^2+a_1s+a_0=0:
 - All coefficients have to be the same sign
 - a_2 * a_1 > a_3 * a_0 
 
-The second rule is only required when it is a cubic, which is why we have to now consider it in phase 0.3 due to the third pole [[Phase 0.3 No. 4 Introduction of Third Pole 7.24.26]]
+The second rule is only required when it is a cubic, which is why we have to now consider it in phase 0.3 due to the third pole [Phase 0.3 No. 4 Introduction of Third Pole 7.24.26](Phase%200.3%20No.%204%20Introduction%20of%20Third%20Pole%207.24.26.md)
 
 Now we apply it to our equation τs^3 + s^2 + kKds + kKp  = 0:
 

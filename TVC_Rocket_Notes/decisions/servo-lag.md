@@ -1,3 +1,20 @@
+> [!important] Current interpretation — 2026-11-17
+> The dated material below is retained as history. This summary supersedes its old onset verdict, measured-slope claim and universal ceiling language. Phase 0.3 still needs evidence repairs before merge; see [phase-0.3-closeout-review](../build-log/phase-0.3-closeout-review.md) and [phase-0.3-index](../learning-log/phase-0.3-index.md).
+
+## Current model and scope
+
+Keep the implemented first-order actuator model and default clamp → lag ordering. It represents a firmware-limited target followed by a servo response, not measured hardware identification. The servo is still a state; it does not become a pure integrator. With an initially in-range state and bounded target it remains in range.
+
+For small, unclipped PD motion, continuous theory gives τs³+s²+2ζω_ns+ω_n²=0. At ζ=.7 and τ=.0106 s the continuous boundary is **132.0755 rad/s**. With commands held for **1 ms**, the exact sampled model instead gives **116.2915 rad/s**, ringing at **121.1798 rad/s**. Substituting τ+h/2 gives **126.1261**, an approximation. The old ~128 verdict and claim that every below-boundary IC decays are withdrawn. A 0.1° input clips at high gains, and coarse integration changes measured onset.
+
+The damping crossover is a low-frequency, first-order result. A nearly unchanged baseline is not zero lag cost. The ~18 rad/s figure is a chosen continuous pole-separation criterion, not a universal maximum or hardware gain recommendation. The analytic 1/τ plot does not independently validate the hard-coded measured slope in its title.
+
+Firmware-clamp anti-windup remains the implemented choice. Actuator-tracking feedback has different transient behavior, but does not necessarily destroy steady-state bias rejection. Envelope/windup experiments use PID, so the PD cubic alone does not certify them.
+
+Historical baseline/windup use dt=h=.5 ms; envelopes use dt=h=1 ms. The reported counts and durations below await closeout reproduction with retained results. Nonlinear periodic-orbit claims remain provisional because fixed-controller plant-step sensitivity is unresolved. See [phase-0.3-figure-register](../build-log/phase-0.3-figure-register.md).
+
+## Historical decision note (superseded where identified above)
+
 # Servo Lag Model — DECIDED (Phase 0.3)
 
 **Decision: model the gimbal actuator as a first-order lag with time constant
@@ -13,7 +30,7 @@ passthrough that reproduces Phase 0.2 bit-for-bit.**
 Signal chain (default `servo_order = "clamp_then_lag"`):
 `delta_raw` (controller) -> `delta_clamped` (+/-5 deg firmware limit) ->
 `delta_servo` (first-order lag toward the clamped command) -> `delta_act`.
-See [[phase-0-sim]], [[anti-windup]].
+See [phase-0-sim](../build-log/phase-0-sim.md), [anti-windup](anti-windup.md).
 
 ## Why first-order, and why these numbers
 A hobby servo slews toward the commanded angle; the simplest honest model of

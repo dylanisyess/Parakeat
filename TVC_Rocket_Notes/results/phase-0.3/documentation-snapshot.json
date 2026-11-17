@@ -1,0 +1,373 @@
+{
+  "generated_at_utc": "2026-11-17T19:32:00.204269+00:00",
+  "source_revision": "89bb9bdf8c196455ba95e6b4f33ee4cd4932b018",
+  "working_tree_has_changes": true,
+  "command": "python sim/phase03_snapshot.py",
+  "python": "3.14.6",
+  "numpy": "2.5.1",
+  "physical_parameters": {
+    "I_kg_m2": 0.03266666666666666,
+    "L_m": 0.3,
+    "T_N": 15.0,
+    "k_per_s2": 137.75510204081635
+  },
+  "scope": "Existing numerical model; no new convergence or envelope sweep. Not hardware validation.",
+  "metric_caveats": [
+    "Existing history labels post-step states with interval-start time; durations are sample counts times dt.",
+    "near-rail means abs(delta_act) >= 0.99 * gimbal_limit; firmware clipping is distinct.",
+    "t_settle is the existing last-outside-sample label for the 0.5 degree band; inspect settled too.",
+    "Prony order=2 without lag, 3 with lag, skip_s=0.05; both use h=dt=0.0005, theta0=2 degrees, 6 s duration."
+  ],
+  "linear_pd": {
+    "zeta": 0.7,
+    "tau_s": 0.0106,
+    "controller_period_s": 0.001,
+    "continuous_boundary_rad_s": 132.0754716981132,
+    "effective_delay_approximation_rad_s": 126.12612612612611,
+    "sampled_boundary_rad_s": 116.29153764632636,
+    "critical_ringing_rad_s": 121.17983619852305
+  },
+  "runs": [
+    {
+      "scenario": {
+        "name": "baseline",
+        "theta0_deg": 10,
+        "omega0_deg": 0.0,
+        "delta_servo0_deg": 0.0,
+        "theta_cmd_deg": 0.0,
+        "wn": 6,
+        "zeta": 0.7,
+        "Ki": 0,
+        "bias_torque": 0,
+        "gimbal_limit_deg": 5.0,
+        "tau_servo": 0,
+        "servo_order": "clamp_then_lag",
+        "antiwindup": "none",
+        "Tt": 0.1,
+        "t_end": 3,
+        "dt": 0.0005,
+        "dt_ctrl": 0.0005
+      },
+      "metrics": {
+        "peak_cmd": 2.613333333333333,
+        "peak_theta": 9.999910031202575,
+        "clip_frac": 0.0,
+        "t_first_clip": null,
+        "clip_time": 0.0,
+        "rail_time": 0.0,
+        "overshoot": 0.4569710895174499,
+        "t_settle": 0.4825,
+        "settled": true
+      }
+    },
+    {
+      "scenario": {
+        "name": "baseline",
+        "theta0_deg": 10,
+        "omega0_deg": 0.0,
+        "delta_servo0_deg": 0.0,
+        "theta_cmd_deg": 0.0,
+        "wn": 6,
+        "zeta": 0.7,
+        "Ki": 0,
+        "bias_torque": 0,
+        "gimbal_limit_deg": 5.0,
+        "tau_servo": 0.0106,
+        "servo_order": "clamp_then_lag",
+        "antiwindup": "none",
+        "Tt": 0.1,
+        "t_end": 3,
+        "dt": 0.0005,
+        "dt_ctrl": 0.0005
+      },
+      "metrics": {
+        "peak_cmd": 2.613333333333333,
+        "peak_theta": 9.999995853288738,
+        "clip_frac": 0.0,
+        "t_first_clip": null,
+        "clip_time": 0.0,
+        "rail_time": 0.0,
+        "overshoot": 0.4620360006346111,
+        "t_settle": 0.47050000000000003,
+        "settled": true
+      }
+    },
+    {
+      "scenario": {
+        "name": "windup-conditional",
+        "theta0_deg": 30,
+        "omega0_deg": 0.0,
+        "delta_servo0_deg": 0.0,
+        "theta_cmd_deg": 0.0,
+        "wn": 6,
+        "zeta": 0.7,
+        "Ki": 0.3,
+        "bias_torque": 0.2,
+        "gimbal_limit_deg": 5.0,
+        "tau_servo": 0,
+        "servo_order": "clamp_then_lag",
+        "antiwindup": "conditional",
+        "Tt": 0.1,
+        "t_end": 5,
+        "dt": 0.0005,
+        "dt_ctrl": 0.0005
+      },
+      "metrics": {
+        "peak_cmd": 7.839999999999999,
+        "peak_theta": 29.99991572221617,
+        "clip_frac": 0.0223,
+        "t_first_clip": 0.0,
+        "clip_time": 0.1115,
+        "rail_time": 0.114,
+        "overshoot": -0.0017453215784216198,
+        "t_settle": 1.694,
+        "settled": true
+      }
+    },
+    {
+      "scenario": {
+        "name": "windup-conditional",
+        "theta0_deg": 30,
+        "omega0_deg": 0.0,
+        "delta_servo0_deg": 0.0,
+        "theta_cmd_deg": 0.0,
+        "wn": 6,
+        "zeta": 0.7,
+        "Ki": 0.3,
+        "bias_torque": 0.2,
+        "gimbal_limit_deg": 5.0,
+        "tau_servo": 0.0106,
+        "servo_order": "clamp_then_lag",
+        "antiwindup": "conditional",
+        "Tt": 0.1,
+        "t_end": 5,
+        "dt": 0.0005,
+        "dt_ctrl": 0.0005
+      },
+      "metrics": {
+        "peak_cmd": 7.9074881652587585,
+        "peak_theta": 30.01201044170303,
+        "clip_frac": 0.0266,
+        "t_first_clip": 0.0,
+        "clip_time": 0.133,
+        "rail_time": 0.0915,
+        "overshoot": -0.0018497195492089503,
+        "t_settle": 1.734,
+        "settled": true
+      }
+    },
+    {
+      "scenario": {
+        "name": "windup-none",
+        "theta0_deg": 30,
+        "omega0_deg": 0.0,
+        "delta_servo0_deg": 0.0,
+        "theta_cmd_deg": 0.0,
+        "wn": 6,
+        "zeta": 0.7,
+        "Ki": 0.3,
+        "bias_torque": 0.2,
+        "gimbal_limit_deg": 5.0,
+        "tau_servo": 0,
+        "servo_order": "clamp_then_lag",
+        "antiwindup": "none",
+        "Tt": 0.1,
+        "t_end": 5,
+        "dt": 0.0005,
+        "dt_ctrl": 0.0005
+      },
+      "metrics": {
+        "peak_cmd": 7.839999999999999,
+        "peak_theta": 29.99991572221617,
+        "clip_frac": 0.0305,
+        "t_first_clip": 0.0,
+        "clip_time": 0.1525,
+        "rail_time": 0.1545,
+        "overshoot": 2.4172391935889794,
+        "t_settle": 1.4025,
+        "settled": true
+      }
+    },
+    {
+      "scenario": {
+        "name": "windup-none",
+        "theta0_deg": 30,
+        "omega0_deg": 0.0,
+        "delta_servo0_deg": 0.0,
+        "theta_cmd_deg": 0.0,
+        "wn": 6,
+        "zeta": 0.7,
+        "Ki": 0.3,
+        "bias_torque": 0.2,
+        "gimbal_limit_deg": 5.0,
+        "tau_servo": 0.0106,
+        "servo_order": "clamp_then_lag",
+        "antiwindup": "none",
+        "Tt": 0.1,
+        "t_end": 5,
+        "dt": 0.0005,
+        "dt_ctrl": 0.0005
+      },
+      "metrics": {
+        "peak_cmd": 7.999428967415434,
+        "peak_theta": 30.01201044170303,
+        "clip_frac": 0.0361,
+        "t_first_clip": 0.0,
+        "clip_time": 0.1805,
+        "rail_time": 0.139,
+        "overshoot": 2.860385879827199,
+        "t_settle": 1.467,
+        "settled": true
+      }
+    }
+  ],
+  "damping": [
+    {
+      "design_zeta": 0.5,
+      "no_lag": {
+        "scenario": {
+          "name": "damping",
+          "theta0_deg": 2,
+          "omega0_deg": 0.0,
+          "delta_servo0_deg": 0.0,
+          "theta_cmd_deg": 0.0,
+          "wn": 6,
+          "zeta": 0.5,
+          "Ki": 0.0,
+          "bias_torque": 0.0,
+          "gimbal_limit_deg": 5.0,
+          "tau_servo": 0,
+          "servo_order": "clamp_then_lag",
+          "antiwindup": "none",
+          "Tt": 0.1,
+          "t_end": 6,
+          "dt": 0.0005,
+          "dt_ctrl": 0.0005
+        },
+        "prony_zeta": 0.5003750869942851,
+        "max_raw_command_deg": 0.5226666666666666
+      },
+      "lag": {
+        "scenario": {
+          "name": "damping",
+          "theta0_deg": 2,
+          "omega0_deg": 0.0,
+          "delta_servo0_deg": 0.0,
+          "theta_cmd_deg": 0.0,
+          "wn": 6,
+          "zeta": 0.5,
+          "Ki": 0.0,
+          "bias_torque": 0.0,
+          "gimbal_limit_deg": 5.0,
+          "tau_servo": 0.0106,
+          "servo_order": "clamp_then_lag",
+          "antiwindup": "none",
+          "Tt": 0.1,
+          "t_end": 6,
+          "dt": 0.0005,
+          "dt_ctrl": 0.0005
+        },
+        "prony_zeta": 0.48233336126509047,
+        "max_raw_command_deg": 0.5226666666666666
+      }
+    },
+    {
+      "design_zeta": 0.7,
+      "no_lag": {
+        "scenario": {
+          "name": "damping",
+          "theta0_deg": 2,
+          "omega0_deg": 0.0,
+          "delta_servo0_deg": 0.0,
+          "theta_cmd_deg": 0.0,
+          "wn": 6,
+          "zeta": 0.7,
+          "Ki": 0.0,
+          "bias_torque": 0.0,
+          "gimbal_limit_deg": 5.0,
+          "tau_servo": 0,
+          "servo_order": "clamp_then_lag",
+          "antiwindup": "none",
+          "Tt": 0.1,
+          "t_end": 6,
+          "dt": 0.0005,
+          "dt_ctrl": 0.0005
+        },
+        "prony_zeta": 0.7007359827643118,
+        "max_raw_command_deg": 0.5226666666666666
+      },
+      "lag": {
+        "scenario": {
+          "name": "damping",
+          "theta0_deg": 2,
+          "omega0_deg": 0.0,
+          "delta_servo0_deg": 0.0,
+          "theta_cmd_deg": 0.0,
+          "wn": 6,
+          "zeta": 0.7,
+          "Ki": 0.0,
+          "bias_torque": 0.0,
+          "gimbal_limit_deg": 5.0,
+          "tau_servo": 0.0106,
+          "servo_order": "clamp_then_lag",
+          "antiwindup": "none",
+          "Tt": 0.1,
+          "t_end": 6,
+          "dt": 0.0005,
+          "dt_ctrl": 0.0005
+        },
+        "prony_zeta": 0.6991215510955175,
+        "max_raw_command_deg": 0.5226666666666666
+      }
+    },
+    {
+      "design_zeta": 0.9,
+      "no_lag": {
+        "scenario": {
+          "name": "damping",
+          "theta0_deg": 2,
+          "omega0_deg": 0.0,
+          "delta_servo0_deg": 0.0,
+          "theta_cmd_deg": 0.0,
+          "wn": 6,
+          "zeta": 0.9,
+          "Ki": 0.0,
+          "bias_torque": 0.0,
+          "gimbal_limit_deg": 5.0,
+          "tau_servo": 0,
+          "servo_order": "clamp_then_lag",
+          "antiwindup": "none",
+          "Tt": 0.1,
+          "t_end": 6,
+          "dt": 0.0005,
+          "dt_ctrl": 0.0005
+        },
+        "prony_zeta": 0.9012177352008097,
+        "max_raw_command_deg": 0.5226666666666666
+      },
+      "lag": {
+        "scenario": {
+          "name": "damping",
+          "theta0_deg": 2,
+          "omega0_deg": 0.0,
+          "delta_servo0_deg": 0.0,
+          "theta_cmd_deg": 0.0,
+          "wn": 6,
+          "zeta": 0.9,
+          "Ki": 0.0,
+          "bias_torque": 0.0,
+          "gimbal_limit_deg": 5.0,
+          "tau_servo": 0.0106,
+          "servo_order": "clamp_then_lag",
+          "antiwindup": "none",
+          "Tt": 0.1,
+          "t_end": 6,
+          "dt": 0.0005,
+          "dt_ctrl": 0.0005
+        },
+        "prony_zeta": 0.9244648699673444,
+        "max_raw_command_deg": 0.5226666666666666
+      }
+    }
+  ]
+}

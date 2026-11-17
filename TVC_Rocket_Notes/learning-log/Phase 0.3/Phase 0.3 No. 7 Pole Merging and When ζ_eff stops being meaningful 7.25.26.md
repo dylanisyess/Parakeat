@@ -1,3 +1,6 @@
+> [!important] Review correction — 2026-11-17
+> The 1/(3τ) result bounds slowest asymptotic modal decay for the stated continuous PD cubic, not settling time or every possible controller. A complex pair can still have a defined modal damping ratio even when it is a poor summary of the whole third-order response. See [phase-0.3-index](../phase-0.3-index.md) for the connected current drafts. Original text is retained below as learning history.
+
 ωₙ_eff = Effective Natural Frequency
 ζ_eff = effective damping ratio
 
@@ -31,7 +34,7 @@ We will use second order approximation when R > 5, which is when ωₙ < 15
 
 the quoted separation definition can become misleading near the imaginary axis. At the stability boundary (a=0), its ratio becomes infinite because it divides by zero, even though the system is marginally stable. Therefore, never use separation without also checking for dominant decay rate and complex pole frequency.
 
-![[Pasted image 20260725170819.png]]
+*Historical attachment `Pasted image 20260725170819.png` is not present in this repository. The original reference is retained here; use the linked text derivations and [current graph analysis](../../analysis/phase-0.3-graphs.md) for the available evidence.*
 
 Notice that decay peaks at ωₙ = 33. After that, asking for a faster nominal loop no longer produces faster settling. Raising ωₙ makes the loop slower to settle and less damped, meaning both values get worse together.
 
@@ -56,7 +59,7 @@ therefore, the larges possible asymptotic decay rate for this specific cubic str
 
 No controller can settle the loop faster than 1/3τ. The only thing that would change it is a faster servo
 
-See [[Phase 0.3 No. 7b Servo Limited Decay-Rate Bound 7.25.26]] for more info
+See [Phase 0.3 No. 7b Servo Limited Decay-Rate Bound 7.25.26](Phase%200.3%20No.%207b%20Servo%20Limited%20Decay-Rate%20Bound%207.25.26.md) for more info
 
 **Takeaway for how to use it in the controller:**
 
@@ -78,4 +81,3 @@ For every proposed gain set and representative flight condition:
 - Control-loop timing
 - Aerodynamic effects
 9 . Finally verify nonlinear effects such as servo rate limits, position saturation and deadband. Pole analysis only describes the unsaturated linear model.
-

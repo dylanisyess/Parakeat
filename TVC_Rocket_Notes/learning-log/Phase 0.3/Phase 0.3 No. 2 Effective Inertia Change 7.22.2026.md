@@ -1,4 +1,3 @@
-
 once a delayed servo is driven by a PD controller, its motion contains a small component proportional to the rocket’s angular acceleration. When that term is moved into the rocket’s equation of motion, it looks mathematically like a change in inertia.
 
 Note: This is a low frequency approximation, not a literal reduction in the rocket's physical moment of inertia
@@ -37,4 +36,3 @@ Reduction of effective inertia also -> damping is stronger -> partially cancel l
 near ζ = 0.707, first order effects on calculated damping ratio cancels. the ζ² − ½ term crosses zero at 0.707, because the effective-inertia effect cancels the anti-damping effect"
 
 A common mistake is designing above ζ = 0.707 to improve damping. However, this is only a first order result. In reality, it results in many other problems such as added third pole and phase lag, reduced stability, larger demand on actuator motion, amplifies sensor noise, physical servo constraints. Raising ζ raises K_d proportionally, and K_d multiplies θ̇ directly into δ_cmd.
-

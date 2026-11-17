@@ -1,5 +1,3 @@
-
-
 a system's order is exactly equal to the total number of state variables required to describe it. Each state variable represents a single "memory" or energy storage element in the system.
 
 Current states:

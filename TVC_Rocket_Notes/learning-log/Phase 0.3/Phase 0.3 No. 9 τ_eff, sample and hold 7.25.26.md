@@ -1,3 +1,6 @@
+> [!important] Review correction — 2026-11-17
+> τ_eff = τ + h/2 is an approximation, not the exact sampled boundary. 400 Hz is slower than 1 kHz, not an increased control rate. Hardware rate limits require measurements. An exact servo update does not remove coupled-plant integration error. See [phase-0.3-index](../phase-0.3-index.md) for the connected current drafts. Original text is retained below as learning history.
+
 
 Our controller samples at t, computes, and holds it until t + Δt. A controller that runs every 5ms has outputs age ranging 0-5ms which has an average age of 2.5.
 

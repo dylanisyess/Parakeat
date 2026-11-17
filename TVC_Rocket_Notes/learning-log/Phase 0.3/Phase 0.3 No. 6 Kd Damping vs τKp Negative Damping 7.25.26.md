@@ -1,9 +1,8 @@
-
 This concept describes the idea that the negative damping τKp grows quadratically compared to Kd's damping.
 
 The cubic stability condition was:
 Kd > τKp 
-[[Phase 0.3 No. 5 Routh Hurwitz on a Cubic 7.25.26]]
+[Phase 0.3 No. 5 Routh Hurwitz on a Cubic 7.25.26](Phase%200.3%20No.%205%20Routh%20Hurwitz%20on%20a%20Cubic%207.25.26.md)
 
 **Why Kp grows quadratically**
 
@@ -52,5 +51,3 @@ Basically, the PD controller's zero must occur at a lower frequency than the ser
 Phase budget: A double integrator supplies −180° on its own; it's marginally stable by construction. The PD zero buys back +arctan(2ζ) = +54.5° of lead, and that lead is the only thing keeping the loop stable. The servo then removes arctan(ω_nτ) = -54.5. When ω_n = 2ζ/τ the two are exactly equal and the lead is fully cancelled, leaving a bare double integrator: oscillation with no brake. So servo lag doesn't attack the rocket, it attacks your D term.
 
 Four independent routes give the same threshold: phasor balance (No. 1), Taylor expansion (No. 2), Routh–Hurwitz (No. 5), and phase bookkeeping (here). Convergence from four directions means the result is structural, not an artifact of one method.
-
-

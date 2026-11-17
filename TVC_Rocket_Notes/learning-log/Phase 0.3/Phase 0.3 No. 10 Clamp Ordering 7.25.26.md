@@ -1,3 +1,6 @@
+> [!important] Review correction — 2026-11-17
+> “No hidden state” means no over-rail state in the bounded-input first-order model, assuming an initially in-range servo. The servo remains a state. Lag-then-clamp has an internal over-rail state with windup-like recovery, but the first-order lag is not literally a second pure integrator or a validated mechanical-stop model. See [phase-0.3-index](../phase-0.3-index.md) for the connected current drafts. Original text is retained below as learning history.
+
 
 Two ways to compose the clamp and the servo, modelling different physical things:
 

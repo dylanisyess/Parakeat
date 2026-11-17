@@ -1,3 +1,6 @@
+> [!important] Current status — 2026-11-17
+> This is a historical build log. The July onset interpretation (~128 rad/s, all below-boundary ICs decay) and measured-scaling claims below are superseded by [phase-0.3-closeout-review](phase-0.3-closeout-review.md). Current notes and remaining work: [phase-0.3-index](../learning-log/phase-0.3-index.md). Original dated entries remain intact.
+
 # Phase 0 — Simulation & Control Design (Build Log)
 
 Rough, running notes while building the sim. Messy is fine — this is the private draft. Clean versions graduate to the repo later.
@@ -71,7 +74,7 @@ A controller that holds and tracks commanded attitude in simulation despite nois
   `servo_order` and `dt_ctrl` are new `Scenario` fields. `tau_servo=0` is an exact
   passthrough for BOTH orderings; Phase-0.2 scenarios + envelope BASE pinned to
   tau=0, so 0.2 reproduces exactly. Anti-windup keys off the **firmware clamp**
-  (`delta_raw != delta_clamped`), not the servo position (see [[servo-lag]]).
+  (`delta_raw != delta_clamped`), not the servo position (see [servo-lag](../decisions/servo-lag.md)).
 
 ### 2026-07-20 (later) — Phase 0.3 REVISED after review
 The first pass had real quantitative errors. Corrected, all checked against exact
@@ -106,3 +109,13 @@ cubic roots / measured from logs:
   sim/test_regression.py`.
 - TODO for me: learning-log entry in my own words on the zeta=1/sqrt(2) crossover
   (why a late correction can HELP a heavily-damped loop), before Phase 0.4.
+
+### 2026-11-17 — Phase 0.3 documentation and merge handoff
+
+Added connected learning drafts No. 13–27, corrections to earlier claims, and a source/status register for all 18 figures. Reran the existing regression harness: 26/26 passed. Recomputed the nominal sampled boundary as 116.2915 rad/s and continuous boundary as 132.0755 rad/s. No simulation implementation or gains changed.
+
+The technical closeout remains: repair onset measurement and time/metric semantics, reproduce core results, run fixed-controller convergence, then finalize figures and merge. The detailed authorized handoff is [phase-0.3-claude-prompt](phase-0.3-claude-prompt.md). No merge was performed in this documentation pass.
+
+### 2026-11-17 — GitHub presentation and graph analysis
+
+Completed the individual analysis page for all 18 existing graphs and reran the small documentation snapshot. Replaced the Claude handoff with a current validation checklist and draft PR text. Updated public navigation and README; scientific completion remains pending the documented checks. See [graph analysis](../analysis/phase-0.3-graphs.md) and [validation status](../analysis/phase-0.3-validation.md).

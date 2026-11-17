@@ -1,3 +1,6 @@
+> [!important] Review correction — 2026-11-17
+> The final claim that no Phase 0.6 controller can change this bound is withdrawn. The pole-sum argument applies to this continuous PD structure; servo-state feedback changes that polynomial. Repeated poles also affect finite-time settling. The scope paragraph is the applicable restriction. See [phase-0.3-index](../phase-0.3-index.md) for the connected current drafts. Original text is retained below as learning history.
+
 (AI written, claude opus 5 + sol 5.6)
 ## The bound
 
