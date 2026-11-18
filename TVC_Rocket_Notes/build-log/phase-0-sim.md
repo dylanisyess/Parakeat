@@ -1,3 +1,6 @@
+> [!important] Current status — 2026-11-17
+> This is a historical build log. The July onset interpretation (~128 rad/s, all below-boundary ICs decay) and measured-scaling claims below are superseded by [phase-0.3-closeout-review](phase-0.3-closeout-review.md). Current notes and remaining work: [phase-0.3-index](../learning-log/phase-0.3-index.md). Original dated entries remain intact.
+
 # Phase 0 — Simulation & Control Design (Build Log)
 
 Rough, running notes while building the sim. Messy is fine — this is the private draft. Clean versions graduate to the repo later.
@@ -63,3 +66,56 @@ A controller that holds and tracks commanded attitude in simulation despite nois
   would start near -sqrt(2*689*45) ~ -250 deg/s — outside the swept range,
   so the bottom edge of the map shows no failures. The 2.5 s burn-window
   constraint never binds inside this grid; the 45-deg limit always fails first.
+
+### 2026-07-20 — Phase 0.3: first-order servo lag
+- Added a servo pole in `simulate()`, default order **clamp_then_lag** (firmware
+  limit, then servo): `delta_raw -> delta_clamped (+/-5) -> delta_servo (lag) ->
+  delta_act`. Exact ZOH discretization. `tau_servo` default **10.6 ms (15 Hz)**,
+  `servo_order` and `dt_ctrl` are new `Scenario` fields. `tau_servo=0` is an exact
+  passthrough for BOTH orderings; Phase-0.2 scenarios + envelope BASE pinned to
+  tau=0, so 0.2 reproduces exactly. Anti-windup keys off the **firmware clamp**
+  (`delta_raw != delta_clamped`), not the servo position (see [servo-lag](../decisions/servo-lag.md)).
+
+### 2026-07-20 (later) — Phase 0.3 REVISED after review
+The first pass had real quantitative errors. Corrected, all checked against exact
+cubic roots / measured from logs:
+- **Item 0 (blocking):** three of the four 0.2 regression asserts were DEAD on the
+  committed tree — `plot_saturation()` wrote to a `figures/` folder never tracked
+  in git, so on a clean checkout it raised `FileNotFoundError` *before* the asserts
+  and "regression OK" never printed. Rerouted plots to `out/` and added
+  `sim/test_regression.py` (no plotting, exit code) so a savefig can never shadow a
+  check again. All four now green.
+- **zeta_eff was wrong.** Naive `zeta - wn*tau/2` (4.5% erosion at wn=6) dropped the
+  `tau*Kd*alpha` reduced-inertia term. Correct: `zeta_eff ~ zeta + wn*tau*(zeta^2
+  - 1/2)`, crossover at **zeta = 1/sqrt(2)**. Below it lag erodes, above it lag
+  **IMPROVES** damping; our zeta=0.7 is the null (true erosion 0.2%, not 4.5%).
+  **Headline (fig `0.3-zeta-sweep.png`, measured by Prony fit):** zeta 0.5->0.482,
+  0.7->0.699, **0.9->0.925 (better!)**. Matches exact roots to <0.001.
+- **Ceiling recomputed from exact roots (fig `0.3-wn-sweep.png`):** the "wn~40" was
+  a naive-formula artifact (at wn=40 true zeta_eff=0.407, not 2nd order at all).
+  Real ceilings: **wn <~ 18** (servo pole >= 3x pair -> still 2nd order; use this),
+  wn <~ 33 (zeta_eff >= 0.5). wn_crit = 132 stands (fig `0.3-wncrit-vs-invtau.png`
+  confirms wn_crit vs 1/tau is a line, slope 2*zeta).
+- **The "114" onset was NOT subcritical (fig `0.3-onset-window.png`).** Below the
+  boundary every IC decays given time; the apparent 10-deg-step onset climbs with
+  the window (112 at 10 s -> 129 at 80 s -> wn_crit). It's a finite-window artifact
+  of zeta_eff -> 0, plus a small (~4 rad/s) ZOH-delay term that tracks
+  `2*zeta/(tau + dt_ctrl/2)`. `dt_plant = dt_ctrl = 1 ms` in 0.2 (now separable).
+- **Task 3 windup (clamp_then_lag):** firmware-clamp time RISES with lag
+  (111.5 -> 133 ms, conditional AW), time-at-rail DROPS (114 -> 91.5 ms), overshoot
+  null. The earlier "+11 ms" used the wrong lag_then_clamp model.
+- Run: `python sim/servo_lag.py` (zeta/baseline/wn/onset/windup/envelopes) +
+  `python sim/servo_analysis.py` (root analysis). Regression: `python
+  sim/test_regression.py`.
+- TODO for me: learning-log entry in my own words on the zeta=1/sqrt(2) crossover
+  (why a late correction can HELP a heavily-damped loop), before Phase 0.4.
+
+### 2026-11-17 — Phase 0.3 documentation and merge handoff
+
+Added connected learning drafts No. 13–27, corrections to earlier claims, and a source/status register for all 18 figures. Reran the existing regression harness: 26/26 passed. Recomputed the nominal sampled boundary as 116.2915 rad/s and continuous boundary as 132.0755 rad/s. No simulation implementation or gains changed.
+
+The technical closeout remains: repair onset measurement and time/metric semantics, reproduce core results, run fixed-controller convergence, then finalize figures and merge. The detailed authorized handoff is [phase-0.3-claude-prompt](phase-0.3-claude-prompt.md). No merge was performed in this documentation pass.
+
+### 2026-11-17 — GitHub presentation and graph analysis
+
+Completed the individual analysis page for all 18 existing graphs and reran the small documentation snapshot. Replaced the Claude handoff with a current validation checklist and draft PR text. Updated public navigation and README; scientific completion remains pending the documented checks. See [graph analysis](../analysis/phase-0.3-graphs.md) and [validation status](../analysis/phase-0.3-validation.md).

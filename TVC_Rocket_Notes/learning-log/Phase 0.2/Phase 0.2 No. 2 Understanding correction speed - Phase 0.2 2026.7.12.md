@@ -14,7 +14,7 @@ On the undamped (p only) graph that the sim gives, you should be able to count t
 
 We want a higher correction speed because the motor only burns for a set period of time after launch, for my project, we assumed around 2.5 seconds for the model rocket that I'm building. Which means that we can only adjust around twice. However, a higher ωₙ means more gimbal demand, which we have a constraint for (roughly +- 5 degrees)
 
-ωₙ computes the kP value in PID that we use ([[PID controller - Phase 0.2 2026.7.12]])
+ωₙ computes the kP value in PID that we use ([[Phase 0.2 No. 1 PID controller 2026.7.12]])
 ωₙ²/k = kP
 36/137.8 = 0.26
 
