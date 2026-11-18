@@ -1,3 +1,6 @@
+> [!note] Phase 0.3 close-out — 2026-11-17
+> The envelope grids were re-run at dt = 31.25 µs with h = 1 ms held fixed; current counts are in the validation record. See [phase-0.3-validation](../../phase-0.3-validation.md).
+
 # What the Recoverable Envelope Means
 
 > AI-assisted draft, 2026-11-17. Written to match the short explanations in my existing notes; still needs my own read-through and explain-back. Historical graph numbers are labelled separately from checks rerun today.

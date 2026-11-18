@@ -4,9 +4,9 @@
 
 Parakeat is an open-source TVC controls project. Its goal is to make the path from a vehicle model to controller gains understandable and reproducible: derive the gains, test actuator and timing constraints, and document where the model stops being reliable. The rocket is the eventual demonstrator; the control system and its explanations are the contribution.
 
-**Current stage:** single-axis simulation. Gimbal saturation and anti-windup are implemented; Phase 0.3 adds servo lag and sampled-control analysis. Phase 0.3 validation is still in progress. This is not flight-ready software.
+**Current stage:** single-axis simulation. Gimbal saturation and anti-windup are implemented; Phase 0.3 adds servo lag and sampled-control analysis and has been validated (measurement fixes, fixed-controller convergence study, reproduced headline results — see the [validation record](TVC_Rocket_Notes/phase-0.3-validation.md)). This is not flight-ready software.
 
-[Graph analysis](TVC_Rocket_Notes/analysis/phase-0.3-graphs.md) · [Learning notes](TVC_Rocket_Notes/learning-log/phase-0.3-index.md) · [Roadmap](TVC_Rocket_Notes/Phases.md) · [Validation](TVC_Rocket_Notes/analysis/phase-0.3-validation.md) · [Contributing](CONTRIBUTING.md)
+[Graph analysis](TVC_Rocket_Notes/analysis/phase-0.3-graphs.md) · [Learning notes](TVC_Rocket_Notes/learning-log/phase-0.3-index.md) · [Roadmap](TVC_Rocket_Notes/Phases.md) · [Validation](TVC_Rocket_Notes/phase-0.3-validation.md) · [Contributing](CONTRIBUTING.md)
 
 ## What is implemented
 
@@ -35,11 +35,13 @@ Three stability numbers describe **different models**, at design damping ratio 0
 | Approximation using servo time constant + half the controller period | 126.1261 rad/s |
 | Sampled PD with a 1 ms held command | 116.2915 rad/s |
 
-The last value comes from the sampled transition matrix. It is a local, small-angle, unsaturated **PD** boundary, not a safe gain recommendation or a certification of the **PID** envelope experiments.
+The last value comes from the sampled transition matrix, and the simulator reproduces it (Richardson-extrapolated 116.2898 rad/s, −0.001 %). The lumped τ + h/2 rule misses most of the sampling effect: the true reduction from 132.08 is 2.65× larger than it predicts. It is a local, small-angle, unsaturated **PD** boundary, not a safe gain recommendation or a certification of the **PID** envelope experiments.
 
-For the slower baseline (design natural frequency 6 rad/s, damping ratio 0.7), a matched 10° disturbance comparison gives overshoot **0.4570° without lag** and **0.4620° with lag**. Both use a 0.5 ms controller period and plant step. These values were reproduced in the [documentation snapshot](TVC_Rocket_Notes/results/phase-0.3/documentation-snapshot.json); they do not establish convergence by themselves.
+**Numerical caution:** coarse plant steps make the simulator *optimistic* — at dt = 1 ms with a 1 kHz controller it reports stability up to 138.5 rad/s. Analysis runs use dt = 31.25 µs ([convergence study](TVC_Rocket_Notes/phase-0.3-validation.md#3-convergence-study-simphase03_convergencepy)). Also, a response that ends inside an attitude band is not proof of stability: above the boundary the gimbal can keep hitting its limit while the attitude error stays below 0.1°.
 
-All 18 existing Phase 0.3 figures have [individual analyses](TVC_Rocket_Notes/analysis/phase-0.3-graphs.md), including withdrawn historical interpretations and provisional nonlinear findings.
+For the slower baseline (design natural frequency 6 rad/s, damping ratio 0.7), a matched 10° disturbance comparison gives overshoot **0.4598° without lag** and **0.4652° with lag** (+1.19 %), with a 0.5 ms controller period and a 31.25 µs plant step. Configurations and results are saved in the [documentation snapshot](TVC_Rocket_Notes/results/phase-0.3/documentation-snapshot.json).
+
+All Phase 0.3 figures have [individual analyses](TVC_Rocket_Notes/analysis/phase-0.3-graphs.md). Core figures were regenerated with the validated tooling; nonlinear limit-cycle findings remain **provisional** ([why](TVC_Rocket_Notes/decisions/limit-cycles.md)).
 
 ## Run locally
 
@@ -59,16 +61,17 @@ To reproduce the numerical report used by the documentation:
 python sim/phase03_snapshot.py
 ```
 
-This writes a JSON snapshot containing scenario parameters, timing, metrics, environment and source revision. It does not rerun the full envelope grids or establish nonlinear convergence.
+This reruns every headline comparison (including the envelope grids, ~25 min on 8 cores), regenerates the core figures and writes a JSON snapshot with each experiment's configuration, results, environment and source revision. `python sim/phase03_convergence.py` reruns the convergence study (~15 s).
 
 | Script | Purpose | Output / caveat |
 |---|---|---|
 | `sim/pitch_1dof.py` | Saturation and anti-windup examples | Diagnostic plots in `out/` |
-| `sim/test_regression.py` | Numerical regression checks | 26 checks passed on 2026-11-17 |
-| `sim/phase03_snapshot.py` | Baseline, damping, windup and linear boundaries | JSON in `TVC_Rocket_Notes/results/phase-0.3/` |
-| `sim/servo_analysis.py` | Continuous roots and approximation plots | Overwrites curated figures; historical scaling caption needs repair |
-| `sim/servo_lag.py` | Baseline, gain sweep, windup and envelopes | Expensive sweeps; known onset/plotting defects described in validation notes |
-| `sim/limit_cycle.py s4` | Selected nonlinear experiment section | Can take substantial time; writes figures and ignored results |
+| `sim/test_regression.py` | Regression pins [R] and validation checks [V] | 38 checks (18 R, 20 V) |
+| `sim/phase03_snapshot.py` | Reproduces all Phase 0.3 headline results and core figures | JSON in `TVC_Rocket_Notes/results/phase-0.3/` |
+| `sim/phase03_convergence.py` | Fixed-controller plant-step convergence vs exact sampled model | JSON + `0.3-convergence.png` |
+| `sim/servo_analysis.py` | Continuous roots and approximation plots | Overwrites curated figures |
+| `sim/servo_lag.py` | Experiment functions used by the snapshot | Expensive sweeps |
+| `sim/limit_cycle.py s2` | Linear onset vs controller period (s3–s8: provisional nonlinear sections) | Can take substantial time |
 
 Running `limit_cycle.py` without a recognized section runs all sections. Some reanalysis sections require earlier saved results. Consult the [figure register](TVC_Rocket_Notes/build-log/phase-0.3-figure-register.md) before regenerating artifacts.
 
@@ -92,21 +95,16 @@ The servo update is exact for a held target over a plant step. The rigid-body up
 
 ## Validation status
 
-The existing **26/26 regression checks pass**, and the documentation snapshot has been rerun. Full phase completion still requires:
+Phase 0.3 validation is recorded in [phase-0.3-validation](TVC_Rocket_Notes/phase-0.3-validation.md): an audit of every metric and test, target-relative metrics read at controller sample instants, explicit fit status (a failed fit is never counted as stable), a single source for actuator limits, and a convergence study showing the simulator converges at first order to the exact sampled-data model. Headline comparisons were reproduced with their configurations and source revision saved.
 
-- Unclipped inputs and explicit unknown/failed-fit handling in the older onset analysis.
-- Consistent state/command timestamps and plot/metric thresholds.
-- Focused plant-step convergence with controller period and gains held fixed.
-- Retained core sweep data and corrected or retired historical figure interpretations.
-
-Nonlinear experiments are retained as research observations. Repeatability at one integration step does not establish convergence of an attracting physical orbit. See [validation and limitations](TVC_Rocket_Notes/analysis/phase-0.3-validation.md).
+Nonlinear experiments (limit cycles, mode locking, amplitude laws) are retained as **provisional** research observations; see [limit-cycles](TVC_Rocket_Notes/decisions/limit-cycles.md).
 
 ## Roadmap
 
 | Stage | Status | Scope |
 |---|---|---|
 | 0.1–0.2 | Implemented | Pitch dynamics, derived PD gains, saturation, anti-windup and recovery grid |
-| 0.3 | In progress | Servo lag, sampling, evidence consolidation and convergence |
+| 0.3 | Validated | Servo lag, sampling, evidence consolidation and convergence |
 | 0.4–0.7 | Planned | Thrust curve, sensor noise, LQR/LQI comparison and state estimation |
 | 1–2 | Planned | Avionics identification and constrained EDF test stand |
 | 3–4 | Future | Optional EDF hopper; eventual TVC-stabilized rocket ascent |

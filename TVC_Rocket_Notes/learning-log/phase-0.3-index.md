@@ -1,6 +1,6 @@
 # Phase 0.3 — servo lag and what it changed
 
-**Status, 2026-11-17:** implementation and substantial experiments exist on `0.3-servo-lag`. Documentation drafts are now connected, but evidence repairs and final validation remain before merge. No hardware validation is claimed.
+**Status, 2026-11-17:** Phase 0.3 validated and closed; see [phase-0.3-validation](../phase-0.3-validation.md). Nonlinear orbit findings remain provisional. No hardware validation is claimed.
 
 Phase 0.2 was “the actuator cannot give me that much.” Phase 0.3 adds “the actuator takes time to get there.” The useful connection is that a late correction changes the dynamics even before the command hits a limit.
 
@@ -46,14 +46,17 @@ New notes are AI-assisted drafts in the style of the existing learning log, not 
 - [Phase 0.3 No. 26 Numerical Convergence vs Physical Timing](Phase%200.3/Phase%200.3%20No.%2026%20Numerical%20Convergence%20vs%20Physical%20Timing.md)
 - [Phase 0.3 No. 27 Connecting Servo Lag Back to Gains](Phase%200.3/Phase%200.3%20No.%2027%20Connecting%20Servo%20Lag%20Back%20to%20Gains.md)
 
-## What still blocks completion
+## Close-out checklist (2026-11-17)
 
-- [ ] Repair clipped “linear” onset inputs and failed-fit classification.
-- [ ] Resolve timestamp semantics and near-rail metric/plot inconsistency.
-- [ ] Save reproducible core results with configuration and both time steps.
-- [ ] Run focused fixed-controller convergence checks and preserve Phase 0.2 behavior.
-- [ ] Regenerate or explicitly retire stale figure interpretations.
-- [ ] Reconcile README, decision note, phase status, and code comments with final results.
+Evidence for each ticked item: [phase-0.3-validation](../phase-0.3-validation.md).
+
+
+- [x] Repair clipped “linear” onset inputs and failed-fit classification.
+- [x] Resolve timestamp semantics and near-rail metric/plot inconsistency.
+- [x] Save reproducible core results with configuration and both time steps.
+- [x] Run focused fixed-controller convergence checks and preserve Phase 0.2 behavior.
+- [x] Regenerate or explicitly retire stale figure interpretations.
+- [x] Reconcile README, decision note, phase status, and code comments with final results.
 - [ ] Review the explain-back questions in No. 27 before building further on new modeling choices.
 - [ ] Review the draft PR, merge to main when its scope is ready, and record the actual merge SHA and validation outcome.
 

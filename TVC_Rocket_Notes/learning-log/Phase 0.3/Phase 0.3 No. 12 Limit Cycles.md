@@ -1,5 +1,7 @@
 > [!important] Review correction — 2026-11-17
 > The amplitude-cancellation argument and blanket “detuning cannot save it” takeaway below are superseded. Keep clamp-input amplitude separate from attitude amplitude. Harmonic balance retains magnitude dependence; higher harmonics exist; sampling does not force every frequency onto a fixed grid. Existing nonlinear orbit evidence remains plant-step-sensitive. See [phase-0.3-index](../phase-0.3-index.md) for the connected current drafts. Original text is retained below as learning history.
+>
+> **PROVISIONAL (Phase 0.3 close-out):** every limit-cycle, distinct-orbit and mode-locking finding is provisional. The reasons and what would promote them are in [decisions/limit-cycles](../../decisions/limit-cycles.md).
 
 
 Definition of a limit cycle: A limit cycle is a closed, isolated loop on a system's phase portrait where nearby paths spiral toward or away from the loop over time. It shows that a nonlinear system has a steady, self-sustaining rhythm

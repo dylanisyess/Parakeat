@@ -1,3 +1,6 @@
+> [!note] Phase 0.3 close-out — 2026-11-17
+> Regenerated at dt = 31.25 µs: conditional AW clamp time 112.0 → 133.5 ms, near-rail time 114.0 → 92.0 ms (same directions). See [phase-0.3-validation](../../phase-0.3-validation.md).
+
 # Clamp Time vs Near Rail Time
 
 > AI-assisted draft, 2026-11-17. Written to match the short explanations in my existing notes; still needs my own read-through and explain-back. Historical graph numbers are labelled separately from checks rerun today.

@@ -1,3 +1,6 @@
+> [!note] Phase 0.3 close-out — 2026-11-17
+> Baseline numbers were regenerated at dt = 31.25 µs (h = 0.5 ms): overshoot 0.459761° → 0.465212° (+1.19 %). See [phase-0.3-validation](../../phase-0.3-validation.md).
+
 # Comparing Lag and No Lag
 
 > AI-assisted draft, 2026-11-17. Written to match the short explanations in my existing notes; still needs my own read-through and explain-back. Historical graph numbers are labelled separately from checks rerun today.

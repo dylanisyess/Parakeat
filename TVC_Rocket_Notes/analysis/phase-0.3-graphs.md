@@ -2,7 +2,7 @@
 
 This page analyzes all **18** existing Phase 0.3 figures. It complements the concept notes rather than assuming that mentioning a filename is a graph analysis. Each entry states the experiment, observations, explanation and limit of the conclusion.
 
-**Evidence review: 2026-11-17.** All 18 images were visually inspected against their source functions. The baseline, Prony damping, windup metrics and nominal linear boundary were rerun with [the snapshot generator](../../sim/phase03_snapshot.py); [results and metadata](../results/phase-0.3/documentation-snapshot.json) are retained. Full envelope and nonlinear sweeps were not rerun. Existing images are preserved, including old titles; warnings below precede images with superseded claims.
+**Phase 0.3 close-out (2026-11-17):** figures 01, 02, 04–10 were regenerated with the validated tooling (production plant step 31.25 µs, explicit controller period, controller-instant metrics, fit status) — see the callout under each heading and the [validation record](../phase-0.3-validation.md). Figures 11–18 are PROVISIONAL and were not regenerated. The original review text is retained below each callout. **Earlier evidence review: 2026-11-17.** All 18 images were visually inspected against their source functions. The baseline, Prony damping, windup metrics and nominal linear boundary were rerun with [the snapshot generator](../../sim/phase03_snapshot.py); [results and metadata](../results/phase-0.3/documentation-snapshot.json) are retained. Full envelope and nonlinear sweeps were not rerun. Existing images are preserved, including old titles; warnings below precede images with superseded claims.
 
 These are AI-assisted analysis drafts, not a claim that the author personally performed or understood every analysis. The language follows the learning notes, while measurements are attributed to their actual source.
 
@@ -21,9 +21,12 @@ These are AI-assisted analysis drafts, not a claim that the author personally pe
 
 Design ω_n sets gains; measured ω is ringing frequency. They are not interchangeable. τ is servo time constant, h is controller period, and dt is plant integration step. Positive gimbal means positive pitch torque. PD cases use Ki=0; windup and envelope cases use PID. Unless stated otherwise, ζ=.7 and τ=.0106 s in the lag arm.
 
-The existing logger associates post-step states with interval-start timestamps. Durations calculated by sample counts and qualitative plot shapes can be reproduced, but precise crossing-time claims need that convention repaired. The nonlinear plant also retains sin(δ); clipping is not literally its only nonlinearity, though it dominates many small-gimbal experiments.
+*(Fixed in the close-out: states are now stamped at the end of their step, the initial state is logged, and all metrics are read at controller sample instants.)* Historically, the logger associated post-step states with interval-start timestamps. The nonlinear plant also retains sin(δ); clipping is not literally its only nonlinearity, though it dominates many small-gimbal experiments.
 
 ## 01 baseline-lag
+
+> [!note] Regenerated 2026-11-17 (validation) — supersedes the numbers below
+> Controller h = 0.5 ms (unchanged), plant dt = 31.25 µs (was 0.5 ms), metrics at controller instants, target-relative. Overshoot **0.459761° → 0.465212°** (4.598 % → 4.652 % of the 10° offset), a **+1.19 %** relative change (was +1.11 %). Settling (0.5° band, interpolated) 0.4828 s → 0.4708 s. 0 clamp ticks. Conclusion unchanged: a small effect, not exact equality. [Validation §4](../phase-0.3-validation.md)
 
 **Status:** Baseline rerun; image retains historical wording.
 
@@ -40,6 +43,9 @@ The existing logger associates post-step states with interval-start timestamps. 
 Connected concepts: [Note 18](../learning-log/Phase%200.3/Phase%200.3%20No.%2018%20Comparing%20Lag%20and%20No%20Lag.md), [Note 20](../learning-log/Phase%200.3/Phase%200.3%20No.%2020%20Why%20the%20First%20Damping%20Prediction%20Failed.md).
 
 ## 02 zeta-sweep
+
+> [!note] Regenerated 2026-11-17 (validation) — supersedes the numbers below
+> Prony is now fitted on **controller samples** (the substep fit was ill-conditioned, cond ≈ 4e11, and biased). The figure also shows the exact sampled-model ζ. Lag-arm ζ: **0.4812 / 0.6983 / 0.9243** at design 0.5 / 0.7 / 0.9 (was 0.4823 / 0.6991 / 0.9245). Exact sampled: 0.4811 / 0.6983 / 0.9243. **Wording change:** at ζ = 0.7 the lag *slightly erodes* damping (−0.0017). The earlier "null" verdict came from the +0.0008 Prony bias. The crossover story (erode below 1/√2, improve above) is unchanged. [Validation §4](../phase-0.3-validation.md)
 
 **Status:** Damping measurements rerun; crossover is approximate.
 
@@ -73,6 +79,9 @@ Connected concepts: [Note 20](../learning-log/Phase%200.3/Phase%200.3%20No.%2020
 
 ## 04 wn-sweep
 
+> [!note] Regenerated 2026-11-17 (validation) — supersedes the image description below
+> h = 1 ms, dt = 31.25 µs (was 0.5 ms). The exact sampled boundary 116.29 is now drawn next to the continuous 132.08. Unsettled points are marked "not settled within 10 s", not "never settles". The 10° IC is first **not settled at wn = 112**. The first *determinate* sustained or growing tail (σ > −0.05 over 7–10 s) is at **122**, and the first GROWING class at **128**. These large-IC thresholds sit *above* the linear boundary because the clamp bounds the oscillation (see 06). The two INDETERMINATE fits (wn = 4: too few peaks) are reported, not counted as decayed. [Validation §4](../phase-0.3-validation.md)
+
 **Status:** Historical numerical sweep; boundary/settling interpretation needs repair.
 
 **Question and setup.** What happens when requested loop speed rises at a fixed 10° disturbance? Top: overshoot. Bottom: time associated with entering the 0.5° band. Source: PD, ζ=.7, dt=.5 ms, h=1 ms, 10 s runs, ±5° clamp; compare τ=0 and .0106. Increasing gains can also increase clipping, so faster design poles need not mean a faster nonlinear recovery.
@@ -88,6 +97,9 @@ Connected concepts: [Note 20](../learning-log/Phase%200.3/Phase%200.3%20No.%2020
 Connected concepts: [Note 17](../learning-log/Phase%200.3/Phase%200.3%20No.%2017%20Finding%20the%20Stability%20Boundary.md), [Note 26](../learning-log/Phase%200.3/Phase%200.3%20No.%2026%20Numerical%20Convergence%20vs%20Physical%20Timing.md), [Note 27](../learning-log/Phase%200.3/Phase%200.3%20No.%2027%20Connecting%20Servo%20Lag%20Back%20to%20Gains.md).
 
 ## 05 wncrit-vs-invtau
+
+> [!note] Regenerated 2026-11-17 (validation)
+> The hard-coded "time-domain sim measures slope 1.44 (+2.8 %)" title was removed. The figure is now labelled an analytic Routh–Hurwitz identity. The +2.8 % had been plant-integrator bias; see [the convergence study](../phase-0.3-validation.md).
 
 **Status:** Analytic illustration; measured-slope subtitle is unsupported.
 
@@ -105,6 +117,12 @@ Connected concepts: [Note 19](../learning-log/Phase%200.3/Phase%200.3%20No.%2019
 
 ## 06 onset-window
 
+> [!important] Regenerated 2026-11-17 (validation) — the conclusion below is REVERSED
+> h = 1 ms, dt = 31.25 µs (was 0.5 ms, which put the sim's own boundary at 126.1). Apparent 10°-IC onset vs window: **5 s → 100, 10 s → 108, 20 s → 116, 40 s → 121, 80 s → 124 rad/s** (was 112 / 121 / 129 for 10 / 20 / 80 s).
+> The curve passes **above** the exact sampled boundary 116.29. The old reading ("climbs toward wn_crit, so every sub-boundary IC decays") is withdrawn.
+> Panel A shows why. At wn = 120 (above the boundary) the 10° IC is reported "settled" at 28.6 s, yet it keeps a ≈0.066° oscillation at ≈95 rad/s with the **firmware clamp active on ≈70 % of ticks**. At wn = 112 it converges to ~1e-14°.
+> A settling-band test cannot detect that saturated oscillation. Stability must be judged from unclipped growth rates and the exact sampled model, and actuator activity must be checked separately. [Validation §4](../phase-0.3-validation.md)
+
 **Status:** Historical interpretation withdrawn.
 
 **Question and setup.** Can a short observation window mistake a slow transient for a sustained oscillation? Left: recorded responses at ω_n=122 for 2° and 12° disturbances. Right: the old large-step classifier as the window grows from 5 to 80 s. The source uses dt=.5 ms and h=1 ms.
@@ -120,6 +138,9 @@ Connected concepts: [Note 19](../learning-log/Phase%200.3/Phase%200.3%20No.%2019
 Connected concepts: [Note 14](../learning-log/Phase%200.3/Phase%200.3%20No.%2014%20Small%20Disturbances%20vs%20Large%20Disturbances.md), [Note 17](../learning-log/Phase%200.3/Phase%200.3%20No.%2017%20Finding%20the%20Stability%20Boundary.md), [Note 25](../learning-log/Phase%200.3/Phase%200.3%20No.%2025%20Why%20Effective%20Delay%20Was%20Not%20Enough.md).
 
 ## 07 onset-vs-invtaueff
+
+> [!note] Re-run 2026-11-17 (validation)
+> Re-run with controller-instant sampling, the exact clamp flag, and a fixed nominal arm. The "1 ms" nominal arm previously ran at 0.98958 ms: dt = 1/38400 s was silently snapped to 38 steps. It now gives **116.302 vs exact 116.292 (+0.009 %)**. All lag arms agree with the exact boundary within 0.024 % (Richardson), the clamp is never active in any fit window, and the fit slopes (1.238 / 1.338) are unchanged. Data: [onset-vs-control-period.json](../results/phase-0.3/onset-vs-control-period.json).
 
 **Status:** Sampled-model comparison; historical sweep data need retained provenance.
 
@@ -137,6 +158,9 @@ Connected concepts: [Note 24](../learning-log/Phase%200.3/Phase%200.3%20No.%2024
 
 ## 08 windup-lag
 
+> [!note] Regenerated 2026-11-17 (validation) — supersedes the numbers below
+> h = 0.5 ms, dt = 31.25 µs, durations = controller ticks × h; the shading now uses the same 0.99·limit rule as the metric. Conditional AW: clamp time **112.0 → 133.5 ms**, near-rail **114.0 → 92.0 ms** (was 111.5 → 133, 114 → 91.5). No AW: clamp 152.5 → 181.5 ms, near-rail 154.5 → 139.5 ms, overshoot **2.427° → 2.883°** (was 2.417 → 2.860). Conditional-AW overshoot is now reported as 0 (the response never crosses), not −0.002°. Directions unchanged. [Validation §4](../phase-0.3-validation.md)
+
 **Status:** Scalar metrics rerun; image shading threshold differs.
 
 **Question and setup.** Does lag increase time in saturation? Three panels show angle, gimbal and integral contribution. Use θ₀=30°, ω_n=6, ζ=.7, Ki=.3, +.2 N·m bias, conditional anti-windup, dt=h=.5 ms and a 5 s run. Default ordering is firmware clamp then servo lag.
@@ -152,6 +176,9 @@ Connected concepts: [Note 24](../learning-log/Phase%200.3/Phase%200.3%20No.%2024
 Connected concepts: [Note 21](../learning-log/Phase%200.3/Phase%200.3%20No.%2021%20Clamp%20Time%20vs%20Near%20Rail%20Time.md), [Note 27](../learning-log/Phase%200.3/Phase%200.3%20No.%2027%20Connecting%20Servo%20Lag%20Back%20to%20Gains.md).
 
 ## 09 envelope-lag
+
+> [!note] Regenerated 2026-11-17 (validation) — supersedes the counts below
+> PID + conditional AW, wn = 6, h = 1 ms held, dt = 31.25 µs (was 1 ms), classification at controller instants with the IC included. **2616 → 2597 recovered (−0.73 %)**, was 2617 → 2598. Conclusion unchanged. [Validation §4](../phase-0.3-validation.md)
 
 **Status:** Historical grid result; not rerun in this pass.
 
@@ -169,6 +196,9 @@ Connected concepts: [Note 22](../learning-log/Phase%200.3/Phase%200.3%20No.%2022
 
 ## 10 envelope-fast
 
+> [!important] Regenerated 2026-11-17 (validation) — the magnitude below is superseded
+> wn = 40, same settings. **2616 → 2219 recovered (−15.2 %)**, was 2617 → 2330 (−11.0 %). The lag costs about 4 points more of the grid than reported: the coarse 1 ms plant step had flattered the lagged loop. Direction unchanged. [Validation §4](../phase-0.3-validation.md)
+
 **Status:** Historical matched stress comparison; not rerun in this pass.
 
 **Question and setup.** Repeat the envelope experiment at ω_n=40, changing both gains according to the same pole-placement formulas. All other grid/classifier settings match the preceding figure. Within this figure the black contour uses the SAME aggressive gains without servo lag.
@@ -184,6 +214,9 @@ Connected concepts: [Note 22](../learning-log/Phase%200.3/Phase%200.3%20No.%2022
 Connected concepts: [Note 18](../learning-log/Phase%200.3/Phase%200.3%20No.%2018%20Comparing%20Lag%20and%20No%20Lag.md), [Note 22](../learning-log/Phase%200.3/Phase%200.3%20No.%2022%20What%20the%20Recoverable%20Envelope%20Means.md), [Note 27](../learning-log/Phase%200.3/Phase%200.3%20No.%2027%20Connecting%20Servo%20Lag%20Back%20to%20Gains.md).
 
 ## 11 sigma-vs-theta0
+
+> [!warning] PROVISIONAL (Phase 0.3 close-out, 2026-11-17)
+> Not regenerated. This figure was produced at a plant step (0.1–0.2 ms) where the simulator's own linear boundary sits at 118–120 rad/s instead of the exact 116.29, and before the measurement fixes. Orbit, mode-locking and amplitude-law readings are provisional; see [decisions/limit-cycles](../decisions/limit-cycles.md).
 
 **Status:** Exploratory; hysteresis/noise-floor interpretation unresolved.
 
@@ -201,6 +234,9 @@ Connected concepts: [Note 14](../learning-log/Phase%200.3/Phase%200.3%20No.%2014
 
 ## 12 lc-traces
 
+> [!warning] PROVISIONAL (Phase 0.3 close-out, 2026-11-17)
+> Not regenerated. This figure was produced at a plant step (0.1–0.2 ms) where the simulator's own linear boundary sits at 118–120 rad/s instead of the exact 116.29, and before the measurement fixes. Orbit, mode-locking and amplitude-law readings are provisional; see [decisions/limit-cycles](../decisions/limit-cycles.md).
+
 **Status:** Reproducible numerical cases; nonlinear convergence unresolved.
 
 **Question and setup.** What does the candidate periodic response look like? The left column zooms angle, rate, acceleration and gimbal at the end of a 400 s PD run, ω_n=125, τ=.0106, dt=.1 ms, h=1 ms. The right column shows the full trace, late amplitude, IC dependence, and a growing ω_n=140 contrast.
@@ -216,6 +252,9 @@ Connected concepts: [Note 14](../learning-log/Phase%200.3/Phase%200.3%20No.%2014
 Connected concepts: [Note 13](../learning-log/Phase%200.3/Phase%200.3%20No.%2013%20Describing%20Functions%20and%20Amplitude.md), [Note 15](../learning-log/Phase%200.3/Phase%200.3%20No.%2015%20Growing%20Oscillations.md), [Note 23](../learning-log/Phase%200.3/Phase%200.3%20No.%2023%20Sampling%20and%20Candidate%20Mode%20Locking.md), [Note 26](../learning-log/Phase%200.3/Phase%200.3%20No.%2026%20Numerical%20Convergence%20vs%20Physical%20Timing.md).
 
 ## 13 amp-vs-deltamax
+
+> [!warning] PROVISIONAL (Phase 0.3 close-out, 2026-11-17)
+> Not regenerated. This figure was produced at a plant step (0.1–0.2 ms) where the simulator's own linear boundary sits at 118–120 rad/s instead of the exact 116.29, and before the measurement fixes. Orbit, mode-locking and amplitude-law readings are provisional; see [decisions/limit-cycles](../decisions/limit-cycles.md).
 
 **Status:** Exploratory scaling; frequency-invariance title overstates result.
 
@@ -233,6 +272,9 @@ Connected concepts: [Note 13](../learning-log/Phase%200.3/Phase%200.3%20No.%2013
 
 ## 14 amp-vs-omega
 
+> [!warning] PROVISIONAL (Phase 0.3 close-out, 2026-11-17)
+> Not regenerated. This figure was produced at a plant step (0.1–0.2 ms) where the simulator's own linear boundary sits at 118–120 rad/s instead of the exact 116.29, and before the measurement fixes. Orbit, mode-locking and amplitude-law readings are provisional; see [decisions/limit-cycles](../decisions/limit-cycles.md).
+
 **Status:** Exploratory relation; growing cases are not settled amplitudes.
 
 **Question and setup.** How does amplitude vary with measured ringing frequency when design gains change? Log-log axes show late attitude amplitude versus measured ω with δ_max=5°. Orange points satisfy the source’s window-based settled criterion; red crosses are still growing at 300 s. Timing/windows match s4 above.
@@ -248,6 +290,9 @@ Connected concepts: [Note 13](../learning-log/Phase%200.3/Phase%200.3%20No.%2013
 Connected concepts: [Note 13](../learning-log/Phase%200.3/Phase%200.3%20No.%2013%20Describing%20Functions%20and%20Amplitude.md), [Note 15](../learning-log/Phase%200.3/Phase%200.3%20No.%2015%20Growing%20Oscillations.md).
 
 ## 15 amp-collapse
+
+> [!warning] PROVISIONAL (Phase 0.3 close-out, 2026-11-17)
+> Not regenerated. This figure was produced at a plant step (0.1–0.2 ms) where the simulator's own linear boundary sits at 118–120 rad/s instead of the exact 116.29, and before the measurement fixes. Orbit, mode-locking and amplitude-law readings are provisional; see [decisions/limit-cycles](../decisions/limit-cycles.md).
 
 **Status:** Historical normalization withdrawn.
 
@@ -265,6 +310,9 @@ Connected concepts: [Note 13](../learning-log/Phase%200.3/Phase%200.3%20No.%2013
 
 ## 16 ridge-and-p3refit
 
+> [!warning] PROVISIONAL (Phase 0.3 close-out, 2026-11-17)
+> Not regenerated. This figure was produced at a plant step (0.1–0.2 ms) where the simulator's own linear boundary sits at 118–120 rad/s instead of the exact 116.29, and before the measurement fixes. Orbit, mode-locking and amplitude-law readings are provisional; see [decisions/limit-cycles](../decisions/limit-cycles.md).
+
 **Status:** Exploratory reanalysis with restricted subsets.
 
 **Question and setup.** After withdrawing the normalization, compare Aω²/α_max directly against implied describing-function gain N. Small N indicates deep clipping. The right panel refits amplitude-frequency scaling for selected deeply saturated cases. Source s7 extends the s4-style 300 s runs at dt=.1 ms, h=1 ms.
@@ -281,6 +329,9 @@ Connected concepts: [Note 13](../learning-log/Phase%200.3/Phase%200.3%20No.%2013
 
 ## 17 lag-corrected-amplitude
 
+> [!warning] PROVISIONAL (Phase 0.3 close-out, 2026-11-17)
+> Not regenerated. This figure was produced at a plant step (0.1–0.2 ms) where the simulator's own linear boundary sits at 118–120 rad/s instead of the exact 116.29, and before the measurement fixes. Orbit, mode-locking and amplitude-law readings are provisional; see [decisions/limit-cycles](../decisions/limit-cycles.md).
+
 **Status:** Exploratory harmonic approximation.
 
 **Question and setup.** Does first-order servo attenuation explain the remaining trend? Define A_hat=A√(1+(ωτ)²) using measured ω. Left: corrected and uncorrected normalized acceleration versus N. Right: A_hat versus ω against the −2 prediction. Source s7r reuses saved s7 results; it does not generate independent runs.
@@ -296,6 +347,9 @@ Connected concepts: [Note 13](../learning-log/Phase%200.3/Phase%200.3%20No.%2013
 Connected concepts: [Note 13](../learning-log/Phase%200.3/Phase%200.3%20No.%2013%20Describing%20Functions%20and%20Amplitude.md), [Note 16](../learning-log/Phase%200.3/Phase%200.3%20No.%2016%20Measuring%20Damping.md), [Note 26](../learning-log/Phase%200.3/Phase%200.3%20No.%2026%20Numerical%20Convergence%20vs%20Physical%20Timing.md).
 
 ## 18 mode-locking
+
+> [!warning] PROVISIONAL (Phase 0.3 close-out, 2026-11-17)
+> Not regenerated. This figure was produced at a plant step (0.1–0.2 ms) where the simulator's own linear boundary sits at 118–120 rad/s instead of the exact 116.29, and before the measurement fixes. Orbit, mode-locking and amplitude-law readings are provisional; see [decisions/limit-cycles](../decisions/limit-cycles.md).
 
 **Status:** Provisional sampling dependence; locking claim needs stronger tests.
 

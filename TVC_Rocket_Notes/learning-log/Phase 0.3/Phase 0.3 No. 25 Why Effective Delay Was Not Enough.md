@@ -1,3 +1,6 @@
+> [!note] Phase 0.3 close-out — 2026-11-17
+> The simulator now reproduces the exact sampled boundary 116.29 rad/s (Richardson, −0.001 %), confirming the ≈2.65× ratio at h = 1 ms; the ratio is 2.79× at 0.5 ms and 2.43× at 2 ms. See [phase-0.3-validation](../../phase-0.3-validation.md).
+
 # Why Effective Delay Was Not Enough
 
 > AI-assisted draft, 2026-11-17. Written to match the short explanations in my existing notes; still needs my own read-through and explain-back. Historical graph numbers are labelled separately from checks rerun today.

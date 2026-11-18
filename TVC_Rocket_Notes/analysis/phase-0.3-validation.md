@@ -1,4 +1,7 @@
-# Phase 0.3 — validation and remaining work
+> [!important] Superseded — 2026-11-17 close-out
+> This checklist is retained as history. The completed audit, fixes, convergence study, reproductions and before/after numbers are in **[phase-0.3-validation](../phase-0.3-validation.md)**. Numbers quoted below are pre-fix values.
+
+# Phase 0.3 — validation and remaining work (historical checklist)
 
 **Status: implementation and documentation available; scientific closeout incomplete.** This page separates reproduced results from remaining validation. It does not claim flight readiness or a completed merge.
 
@@ -20,6 +23,23 @@
 The [snapshot](../results/phase-0.3/documentation-snapshot.json) stores actual configurations, results, runtime and source revision. Reproduce it with `python sim/phase03_snapshot.py`. The working tree was dirty when generated; the underlying simulation/control modules were not changed by the documentation pass.
 
 The logger currently associates post-step states with interval-start timestamps. The report preserves that behavior and labels its limitations rather than silently changing dynamics. Near-rail means at least 99% of the travel limit. It is different from the raw command exceeding the firmware limit.
+
+## Arithmetic and assertion review, 2026-11-17
+
+The saved baseline overshoot increases by 0.00506491°, or 1.1084% relative to the no-lag value. In all six saved runs, the clipping fraction times the run duration agrees with the reported clipping time to within 10⁻¹² s. The envelope percentages in figures 09 and 10 also use the stated denominators. For example, 19 fewer recoveries is 0.726% of the 2,617 reference recoveries and 0.511 percentage points of the 3,721 grid entries. This checks arithmetic on the historical counts. [Saved measurements](../results/phase-0.3/documentation-snapshot.json) · [Graph analyses](phase-0.3-graphs.md)
+
+A hand-written trace exposes a target-reference error in the reporting code. For angles of 2°, 1°, 1° and a target of 1°, the tracking errors are 1°, 0°, 0°. The trace reaches the target without crossing it and stays within the 0.5° band through the last sample. Calling `metrics()` returns `settled=False` and `overshoot=-1°` because both calculations use the angle relative to zero. All six saved runs command 0°. [Metric definitions](../../sim/pitch_1dof.py)
+
+| Assertion | What a pass establishes | What remains open |
+|---|---|---|
+| A3 | The final angle sample falls within the stated tolerance. | Time spent inside the band. |
+| C2 | The underlying fitter flags a short trace with too few peaks. | The wrapper converts that failure to negative infinity, so downstream sign checks can treat a missing measurement as decay. |
+| D3 | Three fitted growth rates are positive and agree within tolerance. | The assertion omits a clipping check over the fitted interval. |
+| D4c–d | The late amplitude envelope has a near-zero fitted slope, and the estimated period is close to a whole number of controller ticks. | Whether the full state repeats. |
+| D5 | Two runs have different amplitudes in the measured window. | Whether those amplitudes persist on distinct attracting orbits. |
+| D6b | The reported products of amplitude and squared frequency agree within tolerance in two windows. | Long-time convergence. |
+
+These readings follow the predicates in the [regression harness](../../sim/test_regression.py) and the failed-fit handling in the [analysis wrapper](../../sim/servo_lag.py).
 
 ## Core work before calling the phase complete
 

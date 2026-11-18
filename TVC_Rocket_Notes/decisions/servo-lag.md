@@ -1,17 +1,29 @@
-> [!important] Current interpretation — 2026-11-17
-> The dated material below is retained as history. This summary supersedes its old onset verdict, measured-slope claim and universal ceiling language. Phase 0.3 still needs evidence repairs before merge; see [phase-0.3-closeout-review](../build-log/phase-0.3-closeout-review.md) and [phase-0.3-index](../learning-log/phase-0.3-index.md).
+> [!important] Current interpretation — Phase 0.3 close-out, 2026-11-17
+> The dated material further below is retained as history. This summary supersedes it wherever they differ. The full evidence is in [phase-0.3-validation](../phase-0.3-validation.md).
 
 ## Current model and scope
 
-Keep the implemented first-order actuator model and default clamp → lag ordering. It represents a firmware-limited target followed by a servo response, not measured hardware identification. The servo is still a state; it does not become a pure integrator. With an initially in-range state and bounded target it remains in range.
+Keep the implemented first-order actuator model and the default clamp → lag ordering. It represents a firmware-limited target followed by a servo response; it is not a measured hardware identification. No gain, controller period or model structure changed during validation.
 
-For small, unclipped PD motion, continuous theory gives τs³+s²+2ζω_ns+ω_n²=0. At ζ=.7 and τ=.0106 s the continuous boundary is **132.0755 rad/s**. With commands held for **1 ms**, the exact sampled model instead gives **116.2915 rad/s**, ringing at **121.1798 rad/s**. Substituting τ+h/2 gives **126.1261**, an approximation. The old ~128 verdict and claim that every below-boundary IC decays are withdrawn. A 0.1° input clips at high gains, and coarse integration changes measured onset.
+**Stability boundaries (unclipped PD, ζ = 0.7, τ = 10.6 ms).**
 
-The damping crossover is a low-frequency, first-order result. A nearly unchanged baseline is not zero lag cost. The ~18 rad/s figure is a chosen continuous pole-separation criterion, not a universal maximum or hardware gain recommendation. The analytic 1/τ plot does not independently validate the hard-coded measured slope in its title.
+| Model | Boundary (rad/s) | Status |
+|---|---|---|
+| Continuous cubic τs³ + s² + 2ζω_n s + ω_n² | 132.0755 | analytic |
+| Lumped τ + h/2, h = 1 ms | 126.1261 | approximation |
+| Exact sampled, h = 1 ms ZOH | 116.2915 | **reproduced by the simulator**: Richardson 116.2898, −0.001 % |
 
-Firmware-clamp anti-windup remains the implemented choice. Actuator-tracking feedback has different transient behavior, but does not necessarily destroy steady-state bias rejection. Envelope/windup experiments use PID, so the PD cubic alone does not certify them.
+The lumped rule misses most of the sampling-induced reduction. The sampled reduction is 15.78 rad/s against 5.95 predicted, **2.65×** (2.79× at h = 0.5 ms, 2.43× at 2 ms). The old "measured onset 128.6 at 1 ms, 116.4 at 2 ms" was plant-integrator bias; the correct values are 116.29 and 104.40.
 
-Historical baseline/windup use dt=h=.5 ms; envelopes use dt=h=1 ms. The reported counts and durations below await closeout reproduction with retained results. Nonlinear periodic-orbit claims remain provisional because fixed-controller plant-step sensitivity is unresolved. See [phase-0.3-figure-register](../build-log/phase-0.3-figure-register.md).
+**Numerical step.** The convergence study held the 1 kHz ZOH controller fixed and refined only the plant step. The simulator converges at first order to the exact sampled model. Coarse steps are *optimistic*: the sim's boundary is +19 % at dt = 1 ms and +8.4 % at 0.5 ms. Analysis runs now use dt = 31.25 µs (+0.48 % boundary bias). Near-boundary numbers are taken from Richardson extrapolation or the exact model.
+
+**Damping crossover** (first order in ω_n·τ): lag erodes damping below ζ = 1/√2 and improves it above. At ζ = 0.7, ω_n = 6 the measured ζ_eff is 0.6983, a slight erosion matching the exact roots, and the baseline overshoot rises 1.19 %. A nearly unchanged baseline is not zero lag cost. The ~18 rad/s figure is a chosen pole-separation criterion, not a universal maximum or hardware gain recommendation.
+
+**Settling is not stability.** Above the exact boundary, a 10° disturbance can end *inside* the 0.5° band while the gimbal keeps hitting the clamp. At ω_n = 120 the clamp was active on ~70 % of ticks with a ~0.07° attitude oscillation. Stability claims must come from unclipped growth rates or the exact sampled model, and actuator activity must be reported alongside attitude metrics.
+
+**Anti-windup.** Firmware-clamp anti-windup remains the implemented choice. With lag, conditional-AW clamp time rises from 112.0 to 133.5 ms while near-rail time falls from 114.0 to 92.0 ms. The recoverable envelope (PID) loses 0.7 % of its grid with lag at ω_n = 6 but **15.2 %** at ω_n = 40 (previously reported as 11.0 % from a coarse 1 ms plant step). These envelope and windup experiments use PID; the PD cubic does not certify them.
+
+Nonlinear periodic-orbit claims are **PROVISIONAL**; see [limit-cycles](limit-cycles.md).
 
 ## Historical decision note (superseded where identified above)
 

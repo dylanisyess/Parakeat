@@ -1,6 +1,6 @@
 # Phase ladder
 
-Current stage: **0.3, implementation available; validation closeout in progress.** See [the validation checklist](analysis/phase-0.3-validation.md) and [graph analyses](analysis/phase-0.3-graphs.md).
+Current stage: **0.3 validated and closed (2026-11-17); 0.4 not started.** See [the validation record](phase-0.3-validation.md), [graph analyses](analysis/phase-0.3-graphs.md) and [the handoff](build-log/phase-0.3-handoff.md).
 
 ## Simulation and control design
 
@@ -8,7 +8,7 @@ Current stage: **0.3, implementation available; validation closeout in progress.
 |---|---|---|---|
 | 0.1 | Implemented | Pitch dynamics and PID | Compare ideal responses with analytic predictions |
 | 0.2 | Implemented; merged in PR #1 | Gimbal clamp, anti-windup and recovery grid | Baseline regression, bias/windup comparison and defined recovery classifier |
-| 0.3 | In progress | Servo lag and sampled-control analysis | Reproduce core comparisons, resolve measurement defects, check convergence and reconcile documentation |
+| 0.3 | **Validated, closed 2026-11-17** | Servo lag and sampled-control analysis | Met: measurement defects fixed, fixed-controller convergence to the exact sampled model, core comparisons reproduced with configs/revision, nonlinear orbit claims labelled provisional |
 | 0.4 | Planned | Real motor thrust curve | State whether only thrust varies; test changing authority and define behavior near burnout |
 | 0.5 | Planned | Sensor noise and bias | Quantify attitude error and gimbal activity under stated sensor assumptions |
 | 0.6 | Planned | LQR/LQI comparison | Compare with PID under the same limits, timing, information and disturbances; do not presume one wins |

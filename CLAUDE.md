@@ -33,19 +33,19 @@ So:
   figures/ folder is retired.
 
 ## Current status
-**Phase 0 — simulation & control design.**
-Done: minimal 1-DOF pitch simulation with a PID controller that recovers from an
-initial disturbance (`tvc_pitch_sim.py`). Verified: P-only oscillates, PD settles,
-I-term cancels a constant bias torque.
+**Phase 0.3 (servo lag + sampled control) validated and closed 2026-11-17.** Next: Phase 0.4.
+Done: 1-DOF pitch sim with PID (0.1); ±5° gimbal saturation + anti-windup + recoverable
+envelope (0.2); first-order servo lag, 1 kHz ZOH controller, exact sampled-data analysis,
+fixed-controller convergence study (0.3). Record: TVC_Rocket_Notes/phase-0.3-validation.md;
+handoff: TVC_Rocket_Notes/build-log/phase-0.3-handoff.md.
 
 Next, in order:
-1. Enforce the ±5° gimbal saturation and observe what it does to aggressive gains.
-2. Add servo lag (first-order, ~15 Hz bandwidth) — the gimbal can't move instantly.
-3. Swap constant thrust for a real motor thrust curve, so control effectiveness varies mid-flight.
-4. Move from PID toward LQR/LQI.
-5. Add a state estimator (complementary filter, then Kalman) fusing gyro + accel (+ mag).
+1. (0.4) Swap constant thrust for a real motor thrust curve, so control effectiveness varies mid-flight.
+2. Sensor noise and bias.
+3. Move from PID toward LQR/LQI.
+4. Add a state estimator (complementary filter, then Kalman) fusing gyro + accel (+ mag).
 
-Full phase ladder with done-criteria: TVC_Rocket_Notes/phases.md.
+Full phase ladder with done-criteria: TVC_Rocket_Notes/Phases.md.
 
 ## Conventions & things not to break
 - Python, numpy + matplotlib.
@@ -58,3 +58,30 @@ Full phase ladder with done-criteria: TVC_Rocket_Notes/phases.md.
 - Derivative feedback comes from the **measured rate** (gyro / ω), never from
   differentiating the noisy angle estimate.
 - The control system is safety-critical. When unsure whether to explain, explain more.
+
+## Simulation-evidence rules (from the Phase 0.3 validation — do not regress)
+Full record: TVC_Rocket_Notes/phase-0.3-validation.md.
+- **Metrics and fits are read at controller sample instants** (`pitch_1dof.controller_samples`),
+  initial state included, and are **target-relative** (e = θ − θ_ref). Overshoot is a fraction
+  of |e0| (step size, or initial offset for zero-target runs); settling is timed from the
+  step/disturbance time; "not settled within the run" is `None`, never a fabricated time.
+- **Controller period is always explicit** in analysis runs (never `dt_ctrl=0`). The plant dt
+  must divide it exactly (`simulate()` raises otherwise). Phase 0.3+ analysis uses
+  `PRODUCTION_DT = Tc/32 = 31.25 µs` (chosen by `sim/phase03_convergence.py`).
+- **Coarse plant steps are optimistic.** Semi-implicit Euler with a 1 kHz ZOH controller pushes the
+  sim's stability boundary up by ≈ +15 %·(dt/1 ms) (+19 % at dt = 1 ms, +0.48 % at 31.25 µs).
+  Any near-boundary number (boundary location, growth rate within a few % of it) must be
+  Richardson-extrapolated (dt, dt/2) or taken from the exact sampled model — the raw growth rate
+  1 % from the boundary is still ~50 % off at production dt.
+- **Every fit has a status.** `INDETERMINATE` (failed / ill-conditioned / NaN) is never a stability
+  verdict; use `lc_tools.growth_class` — only `DECAYING` counts as stable. Never map a failed fit
+  to −inf, 0, or "decayed".
+- **One source for actuator limits:** `GIMBAL_LIMIT_DEG`, `RAIL_FRACTION`; clamp activity comes from
+  the logged exact flag `h["clamp_active"]`. Any test or experiment called "linear"/"unclipped"
+  asserts `clamp_tick_count(h) == 0`.
+- **Tests:** keep regression pins `[R]` (golden values) separate from validation checks `[V]`
+  (independent prediction). A test name may not claim more than its assertion.
+- **Nonlinear-orbit claims** (limit cycles, distinct orbits, mode locking) are PROVISIONAL until
+  shown with full-state recurrence, attraction and fixed-controller plant-step convergence
+  (TVC_Rocket_Notes/decisions/limit-cycles.md).
+- The notes vault is `./TVC_Rocket_Notes/` (the `./vault/` path above is stale).

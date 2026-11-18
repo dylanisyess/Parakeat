@@ -1,3 +1,6 @@
+> [!note] Phase 0.3 close-out — 2026-11-17
+> The fixed-controller convergence study has now been run: first-order convergence to the exact sampled model, production dt = 31.25 µs. See [phase-0.3-validation](../../phase-0.3-validation.md).
+
 # Numerical Convergence vs Physical Timing
 
 > AI-assisted draft, 2026-11-17. Written to match the short explanations in my existing notes; still needs my own read-through and explain-back. Historical graph numbers are labelled separately from checks rerun today.

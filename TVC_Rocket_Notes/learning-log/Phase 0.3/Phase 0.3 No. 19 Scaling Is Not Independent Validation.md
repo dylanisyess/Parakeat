@@ -1,3 +1,6 @@
+> [!note] Phase 0.3 close-out — 2026-11-17
+> The hard-coded "measured slope 1.44" title was removed from the figure; that +2.8 % was plant-integrator bias. See [phase-0.3-validation](../../phase-0.3-validation.md).
+
 # Scaling Is Not Independent Validation
 
 > AI-assisted draft, 2026-11-17. Written to match the short explanations in my existing notes; still needs my own read-through and explain-back. Historical graph numbers are labelled separately from checks rerun today.
