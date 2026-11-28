@@ -21,8 +21,15 @@ Format suggestion per entry: **what it is / why it's used / what confused me / w
 
 ## Entries
 
-### (date) — [concept]
-- **What it is:**
-- **Why it's used:**
-- **What confused me:**
-- **What clicked:**
+Each entry is its own note, written in the format above.
+
+### Phase 0.2
+- [Phase 0.2 No. 1 PID controller 2026.7.12](Phase%200.2/Phase%200.2%20No.%201%20PID%20controller%202026.7.12.md)
+- [Phase 0.2 No. 2 Understanding correction speed - Phase 0.2 2026.7.12](Phase%200.2/Phase%200.2%20No.%202%20Understanding%20correction%20speed%20-%20Phase%200.2%202026.7.12.md)
+- [Phase 0.2 No. 3 failures accounted for 2026.7.12](Phase%200.2/Phase%200.2%20No.%203%20failures%20accounted%20for%202026.7.12.md)
+- [Phase 0.2 No. 4 Windup graphs 2026.7.12](Phase%200.2/Phase%200.2%20No.%204%20Windup%20graphs%202026.7.12.md)
+- [Phase 0.2 No. 5 Recoverable Envelope Graph 2026.7.19](Phase%200.2/Phase%200.2%20No.%205%20Recoverable%20Envelope%20Graph%202026.7.19.md)
+- [Phase 0.2 No. 6 PR Writeup 2026.7.19](Phase%200.2/Phase%200.2%20No.%206%20PR%20Writeup%202026.7.19.md)
+
+### Phase 0.3
+See [phase-0.3-index](phase-0.3-index.md) for the full reading order.

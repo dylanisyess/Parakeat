@@ -6,8 +6,8 @@ contribution, not the rocket** — the rocket is just the demonstrator. I'm taki
 **open-source path**: build and thoroughly document an open TVC flight-control stack.
 BPS.space keeps theirs closed, so a clean, well-documented open version fills a real gap.
 
-- Full build plan: @tvc-rocket-plan.md
-- My Obsidian vault (Figures, design notes, decisions, overview) lives in `./vault/`.
+- Full build plan (private, gitignored): TVC_Rocket_Notes/private/plan/build-plan.md
+- My Obsidian vault (Figures, design notes, decisions, overview) lives in `./TVC_Rocket_Notes/`.
   Read relevant notes there for context, and when we make a real decision,
   add or update a note in the vault so the reasoning is captured.
 
@@ -84,4 +84,3 @@ Full record: TVC_Rocket_Notes/phase-0.3-validation.md.
 - **Nonlinear-orbit claims** (limit cycles, distinct orbits, mode locking) are PROVISIONAL until
   shown with full-state recurrence, attraction and fixed-controller plant-step convergence
   (TVC_Rocket_Notes/decisions/limit-cycles.md).
-- The notes vault is `./TVC_Rocket_Notes/` (the `./vault/` path above is stale).

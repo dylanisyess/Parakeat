@@ -14,6 +14,6 @@ I'm not a strong coder, and that's fine — coding fluency and control-systems u
 - When stuck, get taught the concept — not just handed the answer.
 
 ## Why this matters
-- A GitHub repo I can't explain in an interview becomes evidence *against* me.
-- A control loop I don't understand is a safety problem, not just a résumé problem.
+- Code I can't explain isn't really my work, and it can't be trusted or debugged.
+- A control loop I don't understand is a safety problem.
 - The honest "I learned it piece by piece and documented it" story (à la Joe Barnard) is a *stronger* narrative than a suspiciously clean repo.

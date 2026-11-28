@@ -16,9 +16,9 @@ Each stage is a real, showable result that de-risks the next. See [Phases](Phase
 
 ## Current status
 
-Phase 0 — simulation and control design. Phases 0.1 and 0.2 are implemented; Phase 0.3 servo-lag work exists on `0.3-servo-lag` and is being closed out. Nothing in this review establishes hardware readiness.
+Phase 0 — simulation and control design. Phases 0.1–0.3 are implemented; Phase 0.3 (servo lag and sampled control) was validated, closed on 2026-11-17 and merged into `main`. Next: Phase 0.4. Nothing here establishes hardware readiness.
 
-**Current Phase 0.3 entry point:** [phase-0.3-index](learning-log/phase-0.3-index.md). It links the existing concepts, new AI-assisted learning drafts, figure register, remaining evidence repairs and Claude Code handoff. [phase-0.3-closeout-review](build-log/phase-0.3-closeout-review.md) records the 2026-11-17 checks (26/26 existing regressions passed). Main has not yet received this closeout.
+**Current Phase 0.3 entry point:** [phase-0.3-index](learning-log/phase-0.3-index.md). It links the existing concepts, new AI-assisted learning drafts, figure register, remaining evidence repairs and Claude Code handoff. [phase-0.3-closeout-review](build-log/phase-0.3-closeout-review.md) records the 2026-11-17 checks (26/26 existing regressions passed).
 
 Public phase criteria: [Phases](Phases.md). Simulation source is in `sim/`; the Obsidian vault is `TVC_Rocket_Notes/`. The private plan, when present, is at `private/plan/build-plan.md` inside this vault and is not part of the public handoff.
 
@@ -30,7 +30,7 @@ Public phase criteria: [Phases](Phases.md). Simulation source is in `sim/`; the 
 5. Propulsive landing (moonshot)
 
 ## Builder context
-SoCal (club: ROC, Lucerne Dry Lake). leans on AI but wants to understand the control theory. FTC control-systems-lead + aerospace background. Motivated partly by applications (open-source GitHub traction + public build-log matter). Strong at content creation → documenting the build is both ISEF material and traction.
+SoCal (club: ROC, Lucerne Dry Lake). Uses AI tools for code but owns the control theory. FRC electrical and control-systems lead; aerospace background. Documents the build publicly so others can follow and check it.
 
 ## Safety / reality reminders
 Only control the boost phase; finless rocket unstable after burnout → parachute recovery. Genuinely tricky control (underactuated, non-minimum-phase) → that's why sim comes first. Plant changes mid-flight (mass/CG/thrust shift). Rocketry = club + NAR/Tripoli safety code + parent for motors, classes E–G, never in a park. Understanding the controller is a safety requirement, not just résumé.

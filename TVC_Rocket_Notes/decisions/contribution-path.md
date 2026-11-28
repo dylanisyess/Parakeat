@@ -3,9 +3,9 @@
 **Decision: Open-source contribution path.** Build and thoroughly document an *open* TVC flight-control stack (hardware + software). Not the benchmark/controller-comparison path.
 
 ## Why
-- Applications (college / YC / etc.) look at GitHub. Open-source contributions are a visible, external signal that I built something real.
+- Open code can be read, rerun and checked by anyone, which is the point of a project about understandable, reproducible gain design.
 - BPS.space keeps their flight software closed, so a clean, documented, *open* version fills a genuine gap.
-- A repo people actually use = traction, which is its own admissions signal.
+- Other builders can reuse the gain derivation and the simulation checks instead of starting from guessed gains.
 - Benchmark testing (LQR vs. nonlinear/adaptive, quantified comparison) can be added *later* on top of this same stack. Not either/or forever — just not the starting focus.
 
 ## What this means for how I work
