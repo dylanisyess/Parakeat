@@ -41,3 +41,5 @@ substitute into  Kd > τ * kKp
 ωₙ < 2ζ /τ 
 
 This rule says that the desired damping ratio cannot be made arbitrarily fast relative to the servo. Correction speed has to be less than twice the damping ratio divided by servo lag amount
+
+Verified symbolically in Mathematica: [Phase 0.3 No. 28 Mathematica Verification 11.29.26](Phase%200.3%20No.%2028%20Mathematica%20Verification%2011.29.26.md)

@@ -45,6 +45,7 @@ New notes are AI-assisted drafts in the style of the existing learning log, not 
 - [Phase 0.3 No. 25 Why Effective Delay Was Not Enough](Phase%200.3/Phase%200.3%20No.%2025%20Why%20Effective%20Delay%20Was%20Not%20Enough.md)
 - [Phase 0.3 No. 26 Numerical Convergence vs Physical Timing](Phase%200.3/Phase%200.3%20No.%2026%20Numerical%20Convergence%20vs%20Physical%20Timing.md)
 - [Phase 0.3 No. 27 Connecting Servo Lag Back to Gains](Phase%200.3/Phase%200.3%20No.%2027%20Connecting%20Servo%20Lag%20Back%20to%20Gains.md)
+- [Phase 0.3 No. 28 Mathematica Verification 11.29.26](Phase%200.3/Phase%200.3%20No.%2028%20Mathematica%20Verification%2011.29.26.md)
 
 ## Close-out checklist (2026-11-17)
 
