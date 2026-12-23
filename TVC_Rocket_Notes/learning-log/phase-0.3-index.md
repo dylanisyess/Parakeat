@@ -61,8 +61,8 @@ Evidence for each ticked item: [phase-0.3-validation](../phase-0.3-validation.md
 - [ ] Review the explain-back questions in No. 27 before building further on new modeling choices.
 - [ ] Review the draft PR, merge to main when its scope is ready, and record the actual merge SHA and validation outcome.
 
-See [phase-0.3-completion-guide](../build-log/phase-0.3-completion-guide.md) for the earlier detailed review, [phase-0.3-closeout-review](../build-log/phase-0.3-closeout-review.md) for this pass, and [the validation checklist](../analysis/phase-0.3-validation.md) for remaining implementation work. Figure status and source locations are in [phase-0.3-figure-register](../build-log/phase-0.3-figure-register.md).
+See [the validation record](../phase-0.3-validation.md) for the evidence and unresolved questions. Figure status and source locations are in [phase-0.3-figure-register](../build-log/phase-0.3-figure-register.md).
 
 ## Individual graph analyses
 
-[All 18 figures: setup, observations, mechanism and limits](../analysis/phase-0.3-graphs.md). The concept notes now link to their individual graph sections. [Draft PR text](../build-log/phase-0.3-pr-description.md).
+[All 18 figures: setup, observations, mechanism and limits](../analysis/phase-0.3-graphs.md). The concept notes now link to their individual graph sections.

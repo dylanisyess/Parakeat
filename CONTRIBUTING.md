@@ -4,7 +4,7 @@ Parakeat develops an explainable TVC control stack through small, reproducible s
 
 ## Model changes
 
-Read [the model decisions](TVC_Rocket_Notes/decisions/servo-lag.md) and [validation status](TVC_Rocket_Notes/analysis/phase-0.3-validation.md). Preserve positive gimbal = positive pitch torque, measured-rate derivative feedback, and the semi-implicit rate-then-angle update unless an explicitly reviewed modeling change replaces them.
+Read [the model decisions](TVC_Rocket_Notes/decisions/servo-lag.md) and [validation status](TVC_Rocket_Notes/phase-0.3-validation.md). Preserve positive gimbal = positive pitch torque, measured-rate derivative feedback, and the semi-implicit rate-then-angle update unless an explicitly reviewed modeling change replaces them.
 
 Explain equations, units, states, signs and assumptions for control, estimation or dynamics changes. State the prediction before evaluating results. Separate numerical accuracy from physical actuator and controller timing.
 

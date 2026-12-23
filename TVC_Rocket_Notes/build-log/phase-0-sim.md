@@ -1,5 +1,5 @@
 > [!important] Current status — 2026-11-17
-> This is a historical build log. The July onset interpretation (~128 rad/s, all below-boundary ICs decay) and measured-scaling claims below are superseded by [phase-0.3-closeout-review](phase-0.3-closeout-review.md). Current notes and remaining work: [phase-0.3-index](../learning-log/phase-0.3-index.md). Original dated entries remain intact.
+> This is a historical build log. The July onset interpretation (~128 rad/s, all below-boundary ICs decay) and measured-scaling claims below are superseded by [phase-0.3-validation](../phase-0.3-validation.md). Current notes and remaining work: [phase-0.3-index](../learning-log/phase-0.3-index.md). Original dated entries remain intact.
 
 # Phase 0 — Simulation & Control Design (Build Log)
 
@@ -114,8 +114,8 @@ cubic roots / measured from logs:
 
 Added connected learning drafts No. 13–27, corrections to earlier claims, and a source/status register for all 18 figures. Reran the existing regression harness: 26/26 passed. Recomputed the nominal sampled boundary as 116.2915 rad/s and continuous boundary as 132.0755 rad/s. No simulation implementation or gains changed.
 
-The technical closeout remains: repair onset measurement and time/metric semantics, reproduce core results, run fixed-controller convergence, then finalize figures and merge. The detailed authorized handoff is [phase-0.3-claude-prompt](phase-0.3-claude-prompt.md). No merge was performed in this documentation pass.
+The technical closeout remains: repair onset measurement and time/metric semantics, reproduce core results, run fixed-controller convergence, then finalize figures and merge. No merge was performed in this documentation pass.
 
 ### 2026-11-17 — GitHub presentation and graph analysis
 
-Completed the individual analysis page for all 18 existing graphs and reran the small documentation snapshot. Replaced the Claude handoff with a current validation checklist and draft PR text. Updated public navigation and README; scientific completion remains pending the documented checks. See [graph analysis](../analysis/phase-0.3-graphs.md) and [validation status](../analysis/phase-0.3-validation.md).
+Completed the individual analysis page for all 18 existing graphs and reran the small documentation snapshot. Replaced the Claude handoff with a current validation checklist and draft PR text. Updated public navigation and README; scientific completion remains pending the documented checks. See [graph analysis](../analysis/phase-0.3-graphs.md) and [validation status](../phase-0.3-validation.md).

@@ -54,7 +54,7 @@ matplotlib.use("Agg")   # headless: we savefig, we don't pop a window
 import matplotlib.pyplot as plt
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-# Throwaway regression plots go to gitignored out/ (per CLAUDE.md). The curated
+# Throwaway regression plots go to gitignored out/. The curated
 # Phase-0.2 copies already live in TVC_Rocket_Notes/figures/ and are untouched.
 OUT_DIR = REPO_ROOT / "out"
 

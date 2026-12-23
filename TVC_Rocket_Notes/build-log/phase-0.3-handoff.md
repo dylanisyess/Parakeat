@@ -1,6 +1,6 @@
 # Phase 0.3 handoff — servo lag and sampled control
 
-Regenerated at the Phase 0.3 close-out on 2026-11-17. It replaces the earlier [superseded prompt](phase-0.3-claude-prompt.md). It is for whoever starts Phase 0.4, including Claude Code: what Phase 0.3 established, what it did not, and the rules that keep its evidence valid. Full evidence is in [phase-0.3-validation](../phase-0.3-validation.md).
+Regenerated at the Phase 0.3 close-out on 2026-11-17. It is for whoever starts Phase 0.4: what Phase 0.3 established, what it did not, and the rules that keep its evidence valid. Full evidence is in [phase-0.3-validation](../phase-0.3-validation.md).
 
 ## Model as built (unchanged during validation)
 
@@ -39,7 +39,7 @@ Regenerated at the Phase 0.3 close-out on 2026-11-17. It replaces the earlier [s
 
 ## Rules for Phase 0.4 and later
 
-These are encoded in `CLAUDE.md` under "Simulation-evidence rules":
+Simulation-evidence rules:
 - read metrics and fits at controller instants, relative to the target;
 - state the controller period explicitly;
 - the plant dt must divide the controller period;

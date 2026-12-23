@@ -3,8 +3,7 @@
 This is the closeout record for Phase 0.3 (servo lag and sampled control). It is
 written in the order the work was done: audit first (§0, written **before** any
 code changed), then fixes, test changes, the convergence study, the
-reproductions and the close-out. Older checklists are in
-[analysis/phase-0.3-validation.md](analysis/phase-0.3-validation.md) (history).
+reproductions and the close-out.
 
 ---
 
@@ -399,4 +398,4 @@ Unchanged:
 - [index](learning-log/phase-0.3-index.md)
 - learning notes 12, 18, 19, 21, 22, 25 and 26 (dated banners)
 - README
-- `CLAUDE.md` / `AGENTS.md` (new simulation-evidence rules)
+- the simulation-evidence rules (in the handoff)

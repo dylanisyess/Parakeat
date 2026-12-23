@@ -25,3 +25,7 @@ Thumbs.db
 desktop.ini
 .DS_Store
 .vscode/
+
+# --- Personal AI-assistant instructions (kept locally) ---
+/CLAUDE.md
+/AGENTS.md

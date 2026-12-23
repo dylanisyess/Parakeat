@@ -6,7 +6,7 @@ This page analyzes all **18** existing Phase 0.3 figures. It complements the con
 
 These are AI-assisted analysis drafts, not a claim that the author personally performed or understood every analysis. The language follows the learning notes, while measurements are attributed to their actual source.
 
-[Validation status](phase-0.3-validation.md) · [Source register](../build-log/phase-0.3-figure-register.md) · [Concept index](../learning-log/phase-0.3-index.md)
+[Validation status](../phase-0.3-validation.md) · [Source register](../build-log/phase-0.3-figure-register.md) · [Concept index](../learning-log/phase-0.3-index.md)
 
 ## Reading order
 
